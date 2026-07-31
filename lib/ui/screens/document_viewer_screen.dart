@@ -2,6 +2,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:pdfrx/pdfrx.dart';
 import 'package:printing/printing.dart';
 import 'package:showcaseview/showcaseview.dart';
 import 'package:webview_flutter/webview_flutter.dart';
@@ -22,6 +23,7 @@ import '../sheets/lifecycle_workflow_sheet.dart';
 import '../sheets/signature_sheet.dart';
 import '../sheets/version_history_sheet.dart';
 import '../widgets/generation_state_overlay.dart';
+import '../widgets/smart_error_widget.dart';
 
 class DocumentViewerScreen extends ConsumerStatefulWidget {
   const DocumentViewerScreen({super.key, required this.asset});
@@ -348,7 +350,7 @@ class _DocumentViewerScreenState
               isReady: _webReady,
               bgColor: c.surface,
             )
-                : _GraphicalViewer(asset: _asset),
+                : (_asset.isPdf ? _PdfViewer(asset: _asset) : _GraphicalViewer(asset: _asset)),
           ),
           if (_asset.isStructural && _refineBarVisible)
             _RefinementBar(
@@ -374,11 +376,12 @@ class _DocumentViewerScreenState
       if (_exporting)
         const _ExportOverlay(),
       if (genState.hasError)
-        _SmartErrorBanner(
-          error: genState.error.toString(),
+        SmartErrorWidget(
+          error: genState.error,
           onDismiss: () => ref
               .read(documentGenerationProvider(_asset.portfolioId).notifier)
               .reset(),
+          onRetry: _submitRefinement,
           onUpgrade: () {
             ref.read(documentGenerationProvider(_asset.portfolioId).notifier).reset();
             context.push('/settings/subscription');
@@ -610,6 +613,23 @@ class _StructuralViewer extends StatelessWidget {
   }
 }
 
+class _PdfViewer extends ConsumerWidget {
+  const _PdfViewer({required this.asset});
+  final DocumentAsset asset;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return ref.watch(offlineFileProvider(asset)).when(
+      loading: () => const Center(child: CircularProgressIndicator()),
+      error: (e, _) => Center(child: Text('Error: $e')),
+      data: (file) {
+        if (file == null) return const Center(child: Text('No PDF file'));
+        return PdfViewer.file(file.path);
+      },
+    );
+  }
+}
+
 class _GraphicalViewer extends ConsumerWidget {
   const _GraphicalViewer({required this.asset});
   final DocumentAsset asset;
@@ -662,6 +682,8 @@ class _DocInfoBar extends StatelessWidget {
           color: c.card,
           border: Border(top: BorderSide(color: c.border))),
       child: Row(children: [
+        _Chip(asset.source.name),
+        const SizedBox(width: 8),
         _Chip(asset.type.name),
         const SizedBox(width: 8),
         _Chip(asset.pipeline.name),
@@ -699,90 +721,6 @@ class _Chip extends StatelessWidget {
       ),
       child: Text(label.toUpperCase(),
           style: Theme.of(context).textTheme.labelSmall),
-    );
-  }
-}
-
-// ── Smart Error Banner ────────────────────────────────────────────────────────
-
-class _SmartErrorBanner extends StatelessWidget {
-  const _SmartErrorBanner({
-    required this.error, 
-    required this.onDismiss,
-    required this.onUpgrade,
-  });
-  
-  final String error;
-  final VoidCallback onDismiss;
-  final VoidCallback onUpgrade;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    final l = context.l10n;
-    final isLimitError = error.contains('limit') || error.contains('credits');
-
-    return Material(
-      type: MaterialType.transparency,
-      child: GestureDetector(
-        onTap: onDismiss,
-        child: Container(
-          color: c.overlayBarrier,
-          child: Center(
-            child: Container(
-              margin: const EdgeInsets.all(32),
-              padding: const EdgeInsets.all(24),
-              decoration: BoxDecoration(
-                color: c.card,
-                borderRadius: BorderRadius.circular(16),
-              ),
-              child: Column(mainAxisSize: MainAxisSize.min, children: [
-                Icon(
-                  isLimitError ? Icons.stars_rounded : Icons.error_outline,
-                  color: isLimitError ? const Color(0xFFFFD60A) : AppColors.error, 
-                  size: 48
-                ),
-                const SizedBox(height: 16),
-                Text(
-                  isLimitError ? l.limitReached : l.operationFailed,
-                  style: Theme.of(context).textTheme.titleLarge
-                ),
-                const SizedBox(height: 12),
-                Text(
-                  error.replaceAll('Exception: ', ''),
-                  style: TextStyle(
-                      color: isLimitError ? c.textSecondary : AppColors.error, 
-                      fontSize: 14,
-                      height: 1.5
-                  ),
-                  textAlign: TextAlign.center
-                ),
-                const SizedBox(height: 24),
-                Row(
-                  children: [
-                    Expanded(
-                      child: OutlinedButton(
-                        onPressed: onDismiss, 
-                        child: Text(l.dismiss)
-                      ),
-                    ),
-                    if (isLimitError) ...[
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: FilledButton(
-                          onPressed: onUpgrade, 
-                          style: FilledButton.styleFrom(backgroundColor: const Color(0xFFFF6B35)),
-                          child: Text(l.viewPlans)
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-              ]),
-            ),
-          ),
-        ),
-      ),
     );
   }
 }

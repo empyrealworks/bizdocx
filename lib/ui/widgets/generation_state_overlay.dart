@@ -6,9 +6,9 @@ import '../../providers/document_generation_provider.dart';
 
 class GenerationStateOverlay extends StatelessWidget {
   const GenerationStateOverlay(
-      {super.key, required this.phase, required this.onCancel});
+      {super.key, required this.phase, this.onCancel});
   final GenerationPhase phase;
-  final VoidCallback onCancel;
+  final VoidCallback? onCancel;
 
   @override
   Widget build(BuildContext context) {
@@ -53,16 +53,18 @@ class GenerationStateOverlay extends StatelessWidget {
               ),
               const SizedBox(height: 24),
               _PhaseIndicator(phase: phase),
-              const SizedBox(height: 32),
-              OutlinedButton(
-                onPressed: onCancel,
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: c.textBody,
-                  side: BorderSide(color: c.border),
-                  minimumSize: const Size(120, 40),
+              if (onCancel != null) ...[
+                const SizedBox(height: 32),
+                OutlinedButton(
+                  onPressed: onCancel,
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: c.textBody,
+                    side: BorderSide(color: c.border),
+                    minimumSize: const Size(120, 40),
+                  ),
+                  child: Text(context.l10n.cancel),
                 ),
-                child: Text(context.l10n.cancel),
-              ),
+              ],
             ],
           ),
         ),

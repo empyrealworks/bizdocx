@@ -14,12 +14,14 @@ class FolderState {
   final DocumentSortCriteria sortCriteria;
   final bool isSelectionMode;
   final Set<String> selectedDocumentIds;
+  final bool isLoading;
 
   FolderState({
     required this.folders,
     this.sortCriteria = DocumentSortCriteria.type,
     this.isSelectionMode = false,
     this.selectedDocumentIds = const {},
+    this.isLoading = false,
   });
 
   FolderState copyWith({
@@ -27,12 +29,14 @@ class FolderState {
     DocumentSortCriteria? sortCriteria,
     bool? isSelectionMode,
     Set<String>? selectedDocumentIds,
+    bool? isLoading,
   }) {
     return FolderState(
       folders: folders ?? this.folders,
       sortCriteria: sortCriteria ?? this.sortCriteria,
       isSelectionMode: isSelectionMode ?? this.isSelectionMode,
       selectedDocumentIds: selectedDocumentIds ?? this.selectedDocumentIds,
+      isLoading: isLoading ?? this.isLoading,
     );
   }
 }
@@ -84,24 +88,39 @@ class FolderNotifier extends Notifier<FolderState> {
   }
 
   Future<void> deleteFolder(DocumentFolder folder) async {
-    await FirebaseService.instance.deleteFolder(folder);
+    state = state.copyWith(isLoading: true);
+    try {
+      await FirebaseService.instance.deleteFolder(folder);
+    } finally {
+      state = state.copyWith(isLoading: false);
+    }
   }
 
   Future<void> moveSelectedToFolder(String? folderId) async {
     if (state.selectedDocumentIds.isEmpty) return;
-    await FirebaseService.instance.batchMoveDocuments(
-      portfolioId: arg,
-      documentIds: state.selectedDocumentIds.toList(),
-      targetFolderId: folderId,
-    );
-    clearSelection();
+    state = state.copyWith(isLoading: true);
+    try {
+      await FirebaseService.instance.batchMoveDocuments(
+        portfolioId: arg,
+        documentIds: state.selectedDocumentIds.toList(),
+        targetFolderId: folderId,
+      );
+    } finally {
+      state = state.copyWith(isLoading: false);
+      clearSelection();
+    }
   }
 
   Future<void> deleteSelectedDocuments(List<DocumentAsset> allAssets) async {
     if (state.selectedDocumentIds.isEmpty) return;
-    final toDelete = allAssets.where((a) => state.selectedDocumentIds.contains(a.id)).toList();
-    await FirebaseService.instance.batchDeleteDocuments(toDelete);
-    clearSelection();
+    state = state.copyWith(isLoading: true);
+    try {
+      final toDelete = allAssets.where((a) => state.selectedDocumentIds.contains(a.id)).toList();
+      await FirebaseService.instance.batchDeleteDocuments(toDelete);
+    } finally {
+      state = state.copyWith(isLoading: false);
+      clearSelection();
+    }
   }
 }
 

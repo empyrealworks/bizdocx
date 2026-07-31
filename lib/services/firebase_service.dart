@@ -162,7 +162,7 @@ class FirebaseService {
       final now = DateTime.now();
 
       int cost = 0;
-      if (pipeline == AssetPipeline.structural) {
+      if (pipeline == AssetPipeline.structural || pipeline == AssetPipeline.pdf) {
         if (existingAsset == null) {
           cost = CreditCosts.getDocCost(type ?? DocumentType.other);
         } else {
@@ -555,7 +555,7 @@ class FirebaseService {
         .get();
         
     for (var doc in docs.docs) {
-      batch.update(doc.reference, {'folderId': FieldValue.delete()});
+      batch.update(doc.reference, {'folderId': null});
     }
     
     batch.delete(_db.doc(FirestorePaths.folder(uid, folder.portfolioId, folder.id)));
@@ -581,7 +581,7 @@ class FirebaseService {
     for (var id in documentIds) {
       batch.update(
         _db.doc(FirestorePaths.document(uid, portfolioId, id)),
-        {'folderId': targetFolderId ?? FieldValue.delete()},
+        {'folderId': targetFolderId},
       );
     }
     await batch.commit();

@@ -18,12 +18,11 @@ FutureProvider.family.autoDispose<File?, DocumentAsset>((ref, asset) async {
   final uid = user.uid;
   final pid = asset.portfolioId;
 
-  if (asset.isStructural) {
+  if (asset.isStructural || asset.isPdf) {
     final cached = await cache.getCachedPdf(uid, pid, asset.id);
     if (cached != null) return cached;
 
-    // If HTML is available, re-render to PDF offline
-    if (asset.htmlContent != null) {
+    if (asset.isStructural && asset.htmlContent != null) {
       // Re-derive from locally stored HTML if available
       final html = await cache.readCachedHtml(uid, pid, asset.id);
       if (html != null) {
@@ -34,6 +33,18 @@ FutureProvider.family.autoDispose<File?, DocumentAsset>((ref, asset) async {
           pid: pid,
           docId: asset.id,
         );
+      }
+    }
+
+    if (asset.isPdf && asset.storageUrl != null) {
+      final client = HttpClient();
+      try {
+        final request = await client.getUrl(Uri.parse(asset.storageUrl!));
+        final response = await request.close();
+        final bytes = await response.fold<List<int>>([], (a, b) => a..addAll(b));
+        return cache.cachePdfBytes(Uint8List.fromList(bytes), uid, pid, asset.id);
+      } finally {
+        client.close();
       }
     }
     return null;

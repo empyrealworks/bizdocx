@@ -1,6 +1,5 @@
 import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
 import 'package:flutter/foundation.dart';
 
 import '../env/env.dart';
@@ -15,12 +14,12 @@ class AiGenerationService {
 
   static final _apiKey = Env.geminiApiKey;
 
-  // Model ID Constants - From Official Suite Guide Section 6
-  static const _modelPro = 'gemini-3.1-pro-preview';
-  static const _modelFlash = 'gemini-3-flash-preview';
-  static const _modelFlashLite = 'gemini-3.1-flash-lite-preview';
-  static const _modelImagePro = 'gemini-3-pro-image-preview';
-  
+  // Model ID Constants - GA/Stable versions preferred for 3.x
+  static const _modelPro = 'gemini-3.1-pro';
+  static const _modelFlash35 = 'gemini-3.6-flash';
+  static const _modelFlashLite31 = 'gemini-3.5-flash-lite';
+  static const _modelImagePro = 'gemini-3.1-flash-image';
+
   // Base URLs
   static const _baseUrl = 'https://generativelanguage.googleapis.com/v1beta/models';
 
@@ -29,11 +28,18 @@ class AiGenerationService {
       case UserTier.agency:
         return _modelPro;
       case UserTier.solopreneur:
-        return _modelFlash;
+        return _modelFlash35;
       case UserTier.free:
       default:
-        return _modelFlashLite;
+        return _modelFlashLite31;
     }
+  }
+
+  String _getThinkingLevel(String model, {bool isComplex = false}) {
+    if (model == _modelFlashLite31) return 'minimal';
+    if (model == _modelPro) return 'high';
+    // Default for 3.5 Flash is medium, but we can bump it for complex tasks
+    return isComplex ? 'high' : 'medium';
   }
 
   String _getImageModel(UserTier tier) {
@@ -51,6 +57,7 @@ class AiGenerationService {
     PaperSize paperSize = PaperSize.a4,
   }) async {
     final model = _getTextModel(tier);
+    final thinkingLevel = _getThinkingLevel(model, isComplex: documentType == DocumentType.proposal || documentType == DocumentType.contract);
     final prompt = _buildStructuralPrompt(
       userPrompt: userPrompt,
       documentType: documentType,
@@ -59,8 +66,8 @@ class AiGenerationService {
       orientation: orientation,
       paperSize: paperSize,
     );
-    debugPrint('[AI] Structural prompt length: ${prompt.length} using $model');
-    return _callGenerateContent(model, prompt);
+    debugPrint('[AI] Structural prompt length: ${prompt.length} using $model ($thinkingLevel)');
+    return _callGenerateContent(model, prompt, thinkingLevel: thinkingLevel);
   }
 
   // ── Iterative Refinement ─────────────────────────────────────────────────
@@ -73,6 +80,7 @@ class AiGenerationService {
     PaperSize paperSize = PaperSize.a4,
   }) async {
     final model = _getTextModel(tier);
+    final thinkingLevel = _getThinkingLevel(model, isComplex: true); // Refinement is iterative/agentic
     final logoInstruction = _logoInstruction(context, documentType);
 
     final continuousInstruction = paperSize == PaperSize.continuous
@@ -114,8 +122,8 @@ INSTRUCTIONS:
 7. Do NOT wrap the output in markdown code fences.
 ''';
 
-    debugPrint('[AI] Refinement prompt length: ${prompt.length} using $model');
-    return _callGenerateContent(model, prompt);
+    debugPrint('[AI] Refinement prompt length: ${prompt.length} using $model ($thinkingLevel)');
+    return _callGenerateContent(model, prompt, thinkingLevel: thinkingLevel);
   }
 
   // ── Graphical Asset Generation ───────────────────────────────
@@ -161,7 +169,7 @@ INSTRUCTION FOR REFINEMENT:
         }
       ],
       'generationConfig': {
-        'temperature': 0.7,
+        // Sampling parameters (temperature, top_p, top_k) removed for 3.x
       }
     };
 
@@ -171,14 +179,14 @@ INSTRUCTION FOR REFINEMENT:
     try {
       final candidates = response['candidates'] as List;
       if (candidates.isEmpty) throw Exception('No image candidates returned.');
-      
+
       final parts = candidates[0]['content']['parts'] as List;
       final imagePart = parts.firstWhere((p) => p.containsKey('inlineData'), orElse: () => null);
-      
+
       if (imagePart == null) {
         throw Exception('AI model did not return image data. Check if prompt violated safety filters.');
       }
-      
+
       final base64String = imagePart['inlineData']['data'] as String;
       return base64Decode(base64String);
     } catch (e) {
@@ -245,7 +253,7 @@ Return ONLY the JSON object. No preamble, no markdown code fences.
         }
       ],
       'generationConfig': {
-        'temperature': 0.2,
+        'thinking_config': {'thinking_level': 'high'}, // Vision/Extraction requires deep reasoning
         'responseMimeType': 'application/json',
       },
     };
@@ -265,19 +273,31 @@ Return ONLY the JSON object. No preamble, no markdown code fences.
   Future<Map<String, dynamic>> categorizeDocument({
     required String content,
     required List<String> recentClients,
+    String? filename,
+    String? businessMission,
   }) async {
-    const model = _modelFlash; // Use Flash for categorization
+    const model = _modelFlashLite31; // Always use Flash-Lite for high-frequency categorization
 
     final prompt = '''
-Analyze the following document content and determine its category and key metadata.
+Analyze the following document and determine its category and key metadata.
+Use the document content, filename, and business context provided below.
 
 DOCUMENT CONTENT:
 $content
 
+FILENAME: ${filename ?? 'Unknown'}
+
+BUSINESS CONTEXT:
+$businessMission
+
 RECENT CLIENTS: ${recentClients.join(', ')}
 
 INSTRUCTIONS:
-Determine the document type and extract relevant metadata.
+1. Determine the document type based on content AND filename.
+2. If the filename strongly suggests a type (e.g. contains "invoice"), prioritize that.
+3. Identify the client/recipient name.
+4. Extract key metadata if available.
+
 Return a JSON object with:
 - "type": One of [invoice, proposal, letterhead, businessCard, logo, icon, contract, other]
 - "clientName": The identified client/recipient.
@@ -295,7 +315,7 @@ Return ONLY the JSON object.
         }
       ],
       'generationConfig': {
-        'temperature': 0.1,
+        'thinking_config': {'thinking_level': 'minimal'}, // Simple extraction/categorization
         'responseMimeType': 'application/json',
       },
     };
@@ -314,7 +334,7 @@ Return ONLY the JSON object.
 
   // ── Helpers ───────────────────────────────────────────────────────────────
 
-  Future<String> _callGenerateContent(String model, String prompt) async {
+  Future<String> _callGenerateContent(String model, String prompt, {String? thinkingLevel}) async {
     final payload = {
       'contents': [
         {
@@ -324,8 +344,8 @@ Return ONLY the JSON object.
         }
       ],
       'generationConfig': {
-        'temperature': 0.4,
-        'maxOutputTokens': 8192,
+        'maxOutputTokens': 16384,
+        if (thinkingLevel != null) 'thinking_config': {'thinking_level': thinkingLevel},
       },
     };
 
@@ -366,7 +386,7 @@ Return ONLY the JSON object.
 
   Future<String> _refinePromptWithAi(String instruction, UserTier tier) async {
     final model = _getTextModel(tier);
-    return _callGenerateContent(model, instruction);
+    return _callGenerateContent(model, instruction, thinkingLevel: 'low');
   }
 
   /// Document types where embedding the logo makes sense.

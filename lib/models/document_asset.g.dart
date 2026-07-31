@@ -14,6 +14,9 @@ _DocumentAsset _$DocumentAssetFromJson(Map<String, dynamic> json) =>
       title: json['title'] as String,
       type: $enumDecode(_$DocumentTypeEnumMap, json['type']),
       pipeline: $enumDecode(_$AssetPipelineEnumMap, json['pipeline']),
+      source:
+          $enumDecodeNullable(_$DocumentSourceEnumMap, json['source']) ??
+          DocumentSource.sent,
       htmlContent: json['htmlContent'] as String?,
       storageUrl: json['storageUrl'] as String?,
       localCachePath: json['localCachePath'] as String?,
@@ -52,6 +55,7 @@ Map<String, dynamic> _$DocumentAssetToJson(_DocumentAsset instance) =>
       'title': instance.title,
       'type': _$DocumentTypeEnumMap[instance.type]!,
       'pipeline': _$AssetPipelineEnumMap[instance.pipeline]!,
+      'source': _$DocumentSourceEnumMap[instance.source]!,
       'htmlContent': instance.htmlContent,
       'storageUrl': instance.storageUrl,
       'localCachePath': instance.localCachePath,
@@ -82,12 +86,19 @@ const _$DocumentTypeEnumMap = {
   DocumentType.logo: 'logo',
   DocumentType.icon: 'icon',
   DocumentType.contract: 'contract',
+  DocumentType.receipt: 'receipt',
   DocumentType.other: 'other',
 };
 
 const _$AssetPipelineEnumMap = {
   AssetPipeline.structural: 'structural',
   AssetPipeline.graphical: 'graphical',
+  AssetPipeline.pdf: 'pdf',
+};
+
+const _$DocumentSourceEnumMap = {
+  DocumentSource.sent: 'sent',
+  DocumentSource.received: 'received',
 };
 
 const _$PaperSizeEnumMap = {

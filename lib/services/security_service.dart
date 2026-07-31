@@ -11,7 +11,6 @@ class SecurityService {
   static const _masterKeyAlias = 'bizdocx_master_key';
   
   enc.Key? _key;
-  final _iv = enc.IV.fromLength(16);
 
   Future<void> init() async {
     String? base64Key = await _storage.read(key: _masterKeyAlias);
@@ -25,14 +24,29 @@ class SecurityService {
 
   Uint8List encryptBytes(Uint8List bytes) {
     if (_key == null) throw Exception('SecurityService not initialized');
-    final encrypter = enc.Encrypter(enc.AES(_key!, mode: enc.AESMode.sic));
-    return Uint8List.fromList(encrypter.encryptBytes(bytes, iv: _iv).bytes);
+    
+    // Generate a unique IV for each encryption operation
+    final iv = enc.IV.fromSecureRandom(16);
+    final encrypter = enc.Encrypter(enc.AES(_key!, mode: enc.AESMode.cbc));
+    final encrypted = encrypter.encryptBytes(bytes, iv: iv);
+    
+    // Prepend IV (16 bytes) to the encrypted bytes
+    final result = Uint8List(iv.bytes.length + encrypted.bytes.length);
+    result.setAll(0, iv.bytes);
+    result.setAll(iv.bytes.length, encrypted.bytes);
+    return result;
   }
 
   Uint8List decryptBytes(Uint8List bytes) {
     if (_key == null) throw Exception('SecurityService not initialized');
-    final encrypter = enc.Encrypter(enc.AES(_key!, mode: enc.AESMode.sic));
-    return Uint8List.fromList(encrypter.decryptBytes(enc.Encrypted(bytes), iv: _iv));
+    if (bytes.length < 16) throw Exception('Invalid encrypted data: too short');
+
+    // Extract IV from the first 16 bytes
+    final iv = enc.IV(bytes.sublist(0, 16));
+    final encryptedData = bytes.sublist(16);
+    
+    final encrypter = enc.Encrypter(enc.AES(_key!, mode: enc.AESMode.cbc));
+    return Uint8List.fromList(encrypter.decryptBytes(enc.Encrypted(encryptedData), iv: iv));
   }
 
   String encryptString(String text) {

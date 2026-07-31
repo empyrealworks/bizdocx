@@ -1,6 +1,6 @@
 name: bizdocx
 description: BizDocx - AI-powered business document hub.
-version: 0.9.0+15
+version: 1.0.1+17
 publish_to: none
 
 environment:
@@ -35,6 +35,7 @@ dependencies:
   path_provider: ^2.1.4
   path: ^1.9.0
   image_picker: ^1.1.2
+  file_picker: ^8.1.7
 
   # ── Utilities ───────────────────────────────────────────
   uuid: ^4.5.0
@@ -51,10 +52,12 @@ dependencies:
   flutter_secure_storage: ^9.2.2
   encrypt: ^5.0.3
   url_launcher: ^6.3.1
+  pdfrx: ^2.4.7
 
   # ── Subscriptions ──────────────────────────────────────
   purchases_flutter: ^10.0.1
   showcaseview: ^5.0.2
+  firebase_crashlytics: ^5.2.6
 
 dev_dependencies:
   flutter_test:

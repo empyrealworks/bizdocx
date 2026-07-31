@@ -12,8 +12,11 @@ enum DocumentType {
   logo,
   icon,
   contract,
+  receipt, // Added receipt
   other,
 }
+
+enum DocumentSource { sent, received }
 
 enum DocumentStatus { draft, signed }
 
@@ -28,7 +31,7 @@ enum PaperSize {
   continuous,
 }
 
-enum AssetPipeline { structural, graphical }
+enum AssetPipeline { structural, graphical, pdf }
 
 @freezed
 abstract class DocumentAsset with _$DocumentAsset {
@@ -39,6 +42,7 @@ abstract class DocumentAsset with _$DocumentAsset {
     required String title,
     required DocumentType type,
     required AssetPipeline pipeline,
+    @Default(DocumentSource.sent) DocumentSource source,
     // Structural pipeline fields
     String? htmlContent,
     // Graphical pipeline fields
@@ -105,6 +109,9 @@ abstract class DocumentAsset with _$DocumentAsset {
 
   bool get isStructural => pipeline == AssetPipeline.structural;
   bool get isGraphical => pipeline == AssetPipeline.graphical;
+  bool get isPdf => pipeline == AssetPipeline.pdf;
   
   bool get isComplexType => type == DocumentType.proposal || type == DocumentType.contract;
+  bool get isSent => source == DocumentSource.sent;
+  bool get isReceived => source == DocumentSource.received;
 }

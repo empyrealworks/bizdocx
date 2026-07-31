@@ -100,14 +100,25 @@ class _DocumentTileState extends ConsumerState<DocumentTile> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    widget.asset.title,
-                    style: Theme.of(context)
-                        .textTheme
-                        .titleLarge
-                        ?.copyWith(fontSize: 15),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
+                  Row(
+                    children: [
+                      if (widget.asset.isReceived)
+                        const Padding(
+                          padding: EdgeInsets.only(right: 6),
+                          child: Icon(Icons.move_to_inbox, size: 14, color: AppColors.silver),
+                        ),
+                      Expanded(
+                        child: Text(
+                          widget.asset.title,
+                          style: Theme.of(context)
+                              .textTheme
+                              .titleLarge
+                              ?.copyWith(fontSize: 15),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ],
                   ),
                   const SizedBox(height: 3),
                   Text(_subtitle, style: Theme.of(context).textTheme.bodyMedium),
@@ -176,6 +187,7 @@ class _TypeIcon extends StatelessWidget {
       case DocumentType.letterhead:   return Icons.article_outlined;
       case DocumentType.businessCard: return Icons.badge_outlined;
       case DocumentType.contract:     return Icons.handshake_outlined;
+      case DocumentType.receipt:      return Icons.receipt_outlined;
       case DocumentType.logo:         return Icons.auto_awesome_outlined;
       case DocumentType.icon:         return Icons.interests_outlined;
       case DocumentType.other:        return Icons.description_outlined;

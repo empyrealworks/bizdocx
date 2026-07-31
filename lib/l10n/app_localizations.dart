@@ -1540,6 +1540,78 @@ abstract class AppLocalizations {
   /// **'Dismiss'**
   String get dismiss;
 
+  /// No description provided for @errorNetworkTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Connection Issue'**
+  String get errorNetworkTitle;
+
+  /// No description provided for @errorNetworkMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'It looks like there\'s a problem with your internet connection. Please check your signal and try again.'**
+  String get errorNetworkMessage;
+
+  /// No description provided for @errorQuotaTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Daily Limit Reached'**
+  String get errorQuotaTitle;
+
+  /// No description provided for @errorQuotaMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'You\'ve reached your generation limit for today. Upgrade your plan to keep building your business hub.'**
+  String get errorQuotaMessage;
+
+  /// No description provided for @errorAiTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'AI is Busy'**
+  String get errorAiTitle;
+
+  /// No description provided for @errorAiMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'The AI engine is currently helping many other businesses. Please give it a moment and try your request again.'**
+  String get errorAiMessage;
+
+  /// No description provided for @errorPdfTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'PDF Conversion Issue'**
+  String get errorPdfTitle;
+
+  /// No description provided for @errorPdfMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'We had a small hiccup while turning your design into a PDF. Trying a different paper size or simplifying your prompt might help.'**
+  String get errorPdfMessage;
+
+  /// No description provided for @errorGenericTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Unexpected Hiccup'**
+  String get errorGenericTitle;
+
+  /// No description provided for @errorGenericMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Something went wrong on our end. Don\'t worry, your work is safe. Please try again in a few moments.'**
+  String get errorGenericMessage;
+
+  /// No description provided for @errorAuthTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Account Issue'**
+  String get errorAuthTitle;
+
+  /// No description provided for @errorAuthMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'We couldn\'t verify your account. Please sign out and sign back in to continue.'**
+  String get errorAuthMessage;
+
   /// No description provided for @newDocumentDetails.
   ///
   /// In en, this message translates to:

@@ -8,11 +8,6 @@ service firebase.storage {
       return request.auth != null;
     }
 
-    // Helper: Is the user anonymous?
-    function isAnonymous() {
-      return isSignedIn() && request.auth.token.firebase.sign_in_provider == 'anonymous';
-    }
-
     // Helper: Does the path belong to the user?
     function isOwner(userId) {
       return isSignedIn() && request.auth.uid == userId;
@@ -24,15 +19,17 @@ service firebase.storage {
       allow read: if isOwner(userId);
 
       allow write: if isOwner(userId)
-        // Limit file size to 10MB per asset for MVP
+        // Limit file size to 10MB per asset
         && request.resource.size < 10 * 1024 * 1024
-        // Enforce content types based on folder
+        // Enforce content types based on assetType
         && (
           (assetType == 'logos' && request.resource.contentType.matches('image/.*')) ||
           (assetType == 'images' && request.resource.contentType.matches('image/.*')) ||
-          (assetType == 'assets' && request.resource.contentType.matches('application/pdf|image/.*')) ||
-          (assetType == 'uploads' && request.resource.contentType.matches('image/.*|application/pdf|text/plain'))
-        );
+          (assetType == 'assets' && (request.resource.contentType.matches('application/pdf') || request.resource.contentType.matches('image/.*'))) ||
+          (assetType == 'uploads' && (request.resource.contentType.matches('image/.*') || request.resource.contentType.matches('application/pdf') || request.resource.contentType.matches('text/plain')))
+        )
+        // Prevent malicious file names or path traversal (though Firebase handles most)
+        && fileName.size() < 255;
     }
   }
 }

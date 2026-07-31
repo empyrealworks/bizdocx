@@ -120,6 +120,11 @@ class _SmartFieldEditorSheetState extends ConsumerState<SmartFieldEditorSheet> {
               context.l10n.smartFieldsHelp,
               style: Theme.of(context).textTheme.bodyMedium,
             ),
+            const SizedBox(height: 4),
+            Text(
+              "Note: All formatting tags (like <b>) will be treated as plain text for security.",
+              style: Theme.of(context).textTheme.labelSmall?.copyWith(color: c.textMuted, fontStyle: FontStyle.italic),
+            ),
             const SizedBox(height: 24),
             
             if (_fields.isEmpty)
@@ -139,9 +144,12 @@ class _SmartFieldEditorSheetState extends ConsumerState<SmartFieldEditorSheet> {
                     final field = _fields[index];
                     return TextField(
                       controller: _controllers[field.key],
+                      maxLines: null,
+                      keyboardType: TextInputType.multiline,
                       decoration: InputDecoration(
                         labelText: _formatKey(field.key),
                         hintText: context.l10n.enterField(field.key),
+                        alignLabelWithHint: true,
                       ),
                     );
                   },

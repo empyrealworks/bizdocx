@@ -790,6 +790,48 @@ class AppLocalizationsFr extends AppLocalizations {
   String get dismiss => 'Ignorer';
 
   @override
+  String get errorNetworkTitle => 'Problème de connexion';
+
+  @override
+  String get errorNetworkMessage =>
+      'Il semble y avoir un problème avec votre connexion internet. Veuillez vérifier votre signal et réessayer.';
+
+  @override
+  String get errorQuotaTitle => 'Limite quotidienne atteinte';
+
+  @override
+  String get errorQuotaMessage =>
+      'Vous avez atteint votre limite de génération pour aujourd\'hui. Passez à un forfait supérieur pour continuer à développer votre centre d\'affaires.';
+
+  @override
+  String get errorAiTitle => 'L\'IA est occupée';
+
+  @override
+  String get errorAiMessage =>
+      'Le moteur d\'IA aide actuellement de nombreuses autres entreprises. Veuillez patienter un instant et renouveler votre demande.';
+
+  @override
+  String get errorPdfTitle => 'Problème de conversion PDF';
+
+  @override
+  String get errorPdfMessage =>
+      'Nous avons eu un petit contretemps lors de la conversion de votre création en PDF. Essayer un autre format de papier ou simplifier votre demande pourrait aider.';
+
+  @override
+  String get errorGenericTitle => 'Contretemps inattendu';
+
+  @override
+  String get errorGenericMessage =>
+      'Une erreur s\'est produite de notre côté. Ne vous inquiétez pas, votre travail est en sécurité. Veuillez réessayer dans quelques instants.';
+
+  @override
+  String get errorAuthTitle => 'Problème de compte';
+
+  @override
+  String get errorAuthMessage =>
+      'Nous n\'avons pas pu vérifier votre compte. Veuillez vous déconnecter et vous reconnecter pour continuer.';
+
+  @override
   String get newDocumentDetails => 'Détails du nouveau document';
 
   @override

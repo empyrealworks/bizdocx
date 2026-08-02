@@ -11,6 +11,9 @@ abstract class Env {
   @EnviedField(varName: 'PDF_ENGINE_URL')
   static final String pdfEngineUrl = _Env.pdfEngineUrl;
 
+  @EnviedField(varName: 'BACKUP_PDF_ENGINE_URL')
+  static final String backupPdfEngineUrl = _Env.backupPdfEngineUrl;
+
   @EnviedField(varName: 'PDF_ENGINE_API_KEY')
   static final String pdfEngineApiKey = _Env.pdfEngineApiKey;
 

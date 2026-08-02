@@ -48,6 +48,6 @@ app.*.map.json
 /lib/env/env.g.dart
 
 # Node.js / Playwright Microservice
-pdf_engine/node_modules/
-pdf_engine/package-lock.json
+pdf-engine/node_modules/
+pdf-engine/package-lock.json
 

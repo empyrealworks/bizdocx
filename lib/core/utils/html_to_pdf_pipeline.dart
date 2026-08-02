@@ -45,35 +45,56 @@ class HtmlToPdfPipeline {
     // 3. Prepare HTML
     final processedHtml = _prepareHtml(html, watermark: limits.watermarked);
 
-    try {
-      // 4. Request PDF from Microservice
-      final response = await http.post(
-        Uri.parse('$_pdfEngineUrl/generate-pdf'),
-        headers: {'Content-Type': 'application/json', 'X-Api-Key': _pdfEngineApiKey,},
-        body: jsonEncode({
-          'html': processedHtml,
-          'paperSize': paperSize.name,
-        }),
-      );
+    final urls = [Env.pdfEngineUrl, Env.backupPdfEngineUrl];
 
-      if (response.statusCode != 200) {
+    for (final url in urls) {
+      try {
+        debugPrint('[Pipeline] Attempting PDF generation via: $url');
+        // 4. Request PDF from Microservice
+        final response = await http.post(
+          Uri.parse('$url/generate-pdf'),
+          headers: {
+            'Content-Type': 'application/json',
+            'X-Api-Key': _pdfEngineApiKey,
+          },
+          body: jsonEncode({
+            'html': processedHtml,
+            'paperSize': paperSize.name,
+          }),
+        );
+
+        if (response.statusCode == 200) {
+          final bytes = response.bodyBytes;
+
+          // 5. Cache and Return
+          final file = await _cache.cachePdfBytes(bytes, uid, pid, docId);
+          await _cache.cacheHtml(html, uid, pid, docId);
+
+          debugPrint('[Pipeline] PDF saved — ${bytes.length} bytes via $url');
+          return file;
+        }
+
+        // Fallback for proxy errors (502, 503, 504)
+        if ([502, 503, 504].contains(response.statusCode) && url != urls.last) {
+          debugPrint(
+              '[Pipeline] Service at $url returned ${response.statusCode}, trying fallback...');
+          continue;
+        }
+
         throw Exception(
           'Failed to generate PDF. Engine returned ${response.statusCode}: ${response.body}',
         );
+      } catch (e) {
+        if (url != urls.last) {
+          debugPrint('[Pipeline] Connection error to $url, trying fallback: $e');
+          continue;
+        }
+        debugPrint('[Pipeline] Engine error: $e');
+        rethrow;
       }
-
-      final bytes = response.bodyBytes;
-
-      // 5. Cache and Return
-      final file = await _cache.cachePdfBytes(bytes, uid, pid, docId);
-      await _cache.cacheHtml(html, uid, pid, docId);
-
-      debugPrint('[Pipeline] PDF saved — ${bytes.length} bytes');
-      return file;
-    } catch (e) {
-      debugPrint('[Pipeline] Engine error: $e');
-      rethrow;
     }
+
+    throw Exception('PDF generation failed after all attempts.');
   }
 
   /// Deletes the cached PDF so the next export re-renders fresh content.

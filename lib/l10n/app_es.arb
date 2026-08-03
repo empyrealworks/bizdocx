@@ -200,6 +200,9 @@
   "phaseSavingSub": "Guardando en la nube y en caché localmente.",
   "phaseSavingVersionSub": "Archivando esta versión en tu historial.",
 
+  "phaseDeleting": "Eliminando documento",
+  "phaseDeletingSub": "Eliminando el documento de la nube y del almacenamiento local.",
+
   "success": "Éxito",
   "pleaseEnterTitleAndPrompt": "Por favor, introduce un título y una indicación.",
   "topUpMessage": "Actualiza ahora para desbloquear diseños profesionales y eliminar marcas de agua.",

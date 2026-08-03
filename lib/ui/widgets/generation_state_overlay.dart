@@ -80,6 +80,7 @@ class GenerationStateOverlay extends StatelessWidget {
       case GenerationPhase.converting:     return l.phaseRendering;
       case GenerationPhase.saving:         return l.phaseSaving;
       case GenerationPhase.savingVersion:  return l.phaseSavingVersion;
+      case GenerationPhase.deleting:       return l.phaseDeleting;
       default:                             return l.phaseWorking;
     }
   }
@@ -97,6 +98,8 @@ class GenerationStateOverlay extends StatelessWidget {
         return l.phaseSavingSub;
       case GenerationPhase.savingVersion:
         return l.phaseSavingVersionSub;
+      case GenerationPhase.deleting:
+        return l.phaseDeletingSub;
       default:
         return '';
     }

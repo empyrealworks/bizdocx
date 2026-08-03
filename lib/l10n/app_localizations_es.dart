@@ -472,6 +472,13 @@ class AppLocalizationsEs extends AppLocalizations {
       'Archivando esta versión en tu historial.';
 
   @override
+  String get phaseDeleting => 'Eliminando documento';
+
+  @override
+  String get phaseDeletingSub =>
+      'Eliminando el documento de la nube y del almacenamiento local.';
+
+  @override
   String get success => 'Éxito';
 
   @override

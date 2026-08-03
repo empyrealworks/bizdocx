@@ -275,7 +275,7 @@ class _PortfolioDetailScreenState
         ),
         if (genState.isLoading || folderState.isLoading)
           GenerationStateOverlay(
-            phase: genState.isLoading ? genState.phase : GenerationPhase.saving,
+            phase: genState.isLoading ? genState.phase : folderState.phase,
             onCancel: genState.isLoading 
               ? () => ref.read(documentGenerationProvider(widget.portfolioId).notifier).cancel()
               : null,

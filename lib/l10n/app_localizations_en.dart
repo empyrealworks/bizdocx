@@ -470,6 +470,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get phaseSavingVersionSub => 'Archiving this version in your history.';
 
   @override
+  String get phaseDeleting => 'Deleting Document';
+
+  @override
+  String get phaseDeletingSub =>
+      'Removing document from cloud and local storage.';
+
+  @override
   String get success => 'Success';
 
   @override

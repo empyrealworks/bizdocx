@@ -1,6 +1,6 @@
 name: bizdocx
 description: BizDocx - AI-powered business document hub.
-version: 1.0.1+17
+version: 1.1.1+19
 publish_to: none
 
 environment:

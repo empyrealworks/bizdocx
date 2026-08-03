@@ -475,6 +475,13 @@ class AppLocalizationsFr extends AppLocalizations {
       'Archivage de cette version dans votre historique.';
 
   @override
+  String get phaseDeleting => 'Suppression du document';
+
+  @override
+  String get phaseDeletingSub =>
+      'Suppression du document du cloud et du stockage local.';
+
+  @override
   String get success => 'Succès';
 
   @override

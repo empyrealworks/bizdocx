@@ -200,6 +200,9 @@
   "phaseSavingSub": "Enregistrement sur le Cloud et mise en cache locale.",
   "phaseSavingVersionSub": "Archivage de cette version dans votre historique.",
 
+  "phaseDeleting": "Suppression du document",
+  "phaseDeletingSub": "Suppression du document du cloud et du stockage local.",
+
   "success": "Succès",
   "pleaseEnterTitleAndPrompt": "Veuillez saisir un titre et une invite.",
   "topUpMessage": "Passez au forfait supérieur pour débloquer des designs professionnels et supprimer les filigranes.",

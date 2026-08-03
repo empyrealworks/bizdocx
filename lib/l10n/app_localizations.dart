@@ -964,6 +964,18 @@ abstract class AppLocalizations {
   /// **'Archiving this version in your history.'**
   String get phaseSavingVersionSub;
 
+  /// No description provided for @phaseDeleting.
+  ///
+  /// In en, this message translates to:
+  /// **'Deleting Document'**
+  String get phaseDeleting;
+
+  /// No description provided for @phaseDeletingSub.
+  ///
+  /// In en, this message translates to:
+  /// **'Removing document from cloud and local storage.'**
+  String get phaseDeletingSub;
+
   /// No description provided for @success.
   ///
   /// In en, this message translates to:

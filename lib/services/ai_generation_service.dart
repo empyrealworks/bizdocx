@@ -16,8 +16,8 @@ class AiGenerationService {
 
   // Model ID Constants - GA/Stable versions preferred for 3.x
   static const _modelPro = 'gemini-3.1-pro';
-  static const _modelFlash35 = 'gemini-3.6-flash';
-  static const _modelFlashLite31 = 'gemini-3.5-flash-lite';
+  static const _modelFlash36 = 'gemini-3.6-flash';
+  static const _modelFlashLite35 = 'gemini-3.5-flash-lite';
   static const _modelImagePro = 'gemini-3.1-flash-image';
 
   // Base URLs
@@ -28,15 +28,15 @@ class AiGenerationService {
       case UserTier.agency:
         return _modelPro;
       case UserTier.solopreneur:
-        return _modelFlash35;
+        return _modelFlash36;
       case UserTier.free:
       default:
-        return _modelFlashLite31;
+        return _modelFlashLite35;
     }
   }
 
   String _getThinkingLevel(String model, {bool isComplex = false}) {
-    if (model == _modelFlashLite31) return 'minimal';
+    if (model == _modelFlashLite35) return 'minimal';
     if (model == _modelPro) return 'high';
     // Default for 3.5 Flash is medium, but we can bump it for complex tasks
     return isComplex ? 'high' : 'medium';
@@ -87,6 +87,8 @@ class AiGenerationService {
         ? '\nCONTINUOUS MODE MANDATE: This document must be a single, long, flowing page. AVOID all page-break CSS properties (like page-break-after, page-break-inside). The content should NEVER be split into separate pages. Ensure the container grows with its content.\n'
         : '';
 
+    final primaryColor = context.brandColors.isNotEmpty ? context.brandColors.first : '#000000';
+
     final prompt = '''
 You are an expert business document designer. A user wants to refine an existing HTML document.
 
@@ -109,6 +111,13 @@ REFINEMENT REQUEST: "$refinementPrompt"
 EXISTING DOCUMENT HTML:
 $existingHtml
 
+PAGINATION MANDATE:
+- Maintain the manual pagination strategy.
+- Each page must be wrapped in a `<div class="page-container" style="...">` with `page-break-after: always`.
+- If refinement adds content that exceeds the current page, you MUST create a new page wrapper.
+- CRITICAL: Never split logical blocks between page wrappers.
+- For all primary accents, use the CSS variable `--cv-primary: $primaryColor;`.
+
 SMART FIELDS MANDATE:
 Ensure all business variables (Client Name, Dates, Totals, etc.) are wrapped in <span data-smart-field="key"> elements. Preserve existing spans unless the refinement explicitly changes their content.
 
@@ -117,7 +126,7 @@ INSTRUCTIONS:
 2. Keep all unchanged sections exactly as they are.
 3. Maintain the same visual design, layout, and inline CSS.
 4. AVOID 'display: grid' — use Flexbox or HTML tables for layout.
-5. FIXED DIMENSIONS: Maintain the fixed dimensions as defined in the existing document.
+5. FIXED DIMENSIONS: Maintain the fixed dimensions and page wrappers defined in the existing document.
 6. Return ONLY the complete updated HTML starting with <!DOCTYPE html>.
 7. Do NOT wrap the output in markdown code fences.
 ''';
@@ -204,6 +213,7 @@ INSTRUCTION FOR REFINEMENT:
   }) async {
     const model = _modelPro; // Always use Pro for Vision/Extraction
     final logoInstruction = _logoInstruction(context, DocumentType.other);
+    final primaryColor = context.brandColors.isNotEmpty ? context.brandColors.first : '#000000';
 
     final prompt = '''
 Analyze the attached document image. Your goal is to extract all meaningful data and re-generate this document as a clean, professional, and brand-aligned HTML document.
@@ -214,6 +224,12 @@ BUSINESS CONTEXT (The User's Brand):
 - Address: ${context.businessAddress}
 ${logoInstruction.isNotEmpty ? '\n$logoInstruction\n' : ''}
 
+PAGINATION STRATEGY:
+- If the extracted content is long, you MUST manage pagination manually.
+- Wrap EACH PAGE in a div: `<div class="page-container" style="width: 794px; min-height: 1123px; padding: 40px; box-sizing: border-box; display: flex; flex-direction: column; gap: 20px; page-break-after: always; background: white; position: relative; overflow: hidden; --cv-primary: $primaryColor;">`
+- If the content fits on one page, just use one such wrapper.
+- CRITICAL: Never split logical blocks between page wrappers.
+
 SMART FIELDS MANDATE:
 You MUST wrap every business variable in a <span data-smart-field="key"> tag.
 Available Keys:
@@ -223,8 +239,8 @@ Example: Total: <span data-smart-field="total_amount">\$450.00</span>
 
 INSTRUCTIONS:
 1. Extract all text, line items, dates, and totals from the scan.
-2. Map this data into a high-fidelity HTML structure.
-3. Apply the user's BRAND COLORS and professional styling.
+2. Map this data into a high-fidelity HTML structure using the PAGINATION STRATEGY above.
+3. Apply the user's BRAND COLORS and professional styling. For all primary accents, use the CSS variable `var(--cv-primary)`.
 4. If a logo is provided in the context, embed it.
 5. Use Flexbox for layout. No 'display: grid'.
 6. Return a JSON object with exactly two keys:
@@ -276,7 +292,7 @@ Return ONLY the JSON object. No preamble, no markdown code fences.
     String? filename,
     String? businessMission,
   }) async {
-    const model = _modelFlashLite31; // Always use Flash-Lite for high-frequency categorization
+    const model = _modelFlashLite35; // Always use Flash-Lite for high-frequency categorization
 
     final prompt = '''
 Analyze the following document and determine its category and key metadata.
@@ -344,7 +360,7 @@ Return ONLY the JSON object.
         }
       ],
       'generationConfig': {
-        'maxOutputTokens': 16384,
+        'maxOutputTokens': 65536,
         if (thinkingLevel != null) 'thinking_config': {'thinking_level': thinkingLevel},
       },
     };
@@ -497,6 +513,8 @@ Do NOT use a placeholder — use the real URL above.''';
         ? '\nCONTINUOUS MODE MANDATE: This document must be a single, long, flowing page. AVOID all page-break CSS properties (like page-break-after, page-break-inside). The content should NEVER be split into separate pages. Ensure the container grows with its content.\n'
         : '';
 
+    final primaryColor = context.brandColors.isNotEmpty ? context.brandColors.first : '#000000';
+
     return '''
 You are an expert business designer and PDF-optimized HTML engineer.
 
@@ -518,6 +536,13 @@ $templateInstruction
 $continuousInstruction
 USER REQUEST: $userPrompt
 
+PAGINATION STRATEGY:
+- If the content is long, you MUST manage pagination manually.
+- Wrap EACH PAGE in a div: `<div class="page-container" style="width: $width; min-height: $minHeight; padding: ${documentType == DocumentType.businessCard ? '20px' : '40px'}; box-sizing: border-box; display: flex; flex-direction: column; gap: 20px; page-break-after: always; background: white; position: relative; overflow: $overflow; --cv-primary: $primaryColor;">`
+- If the content fits on one page, just use one such wrapper.
+- If it exceeds one page, create a second (or third) wrapper.
+- CRITICAL: Never split a logical block (e.g., a section heading from its first item, or a single table row/bullet point) between these page wrappers. Move the whole block to the next page if it doesn't fit.
+
 SMART FIELDS MANDATE:
 Every high-frequency business variable MUST be wrapped in a <span data-smart-field="key"> element.
 Required Keys:
@@ -536,14 +561,15 @@ Example: Total Due: <span data-smart-field="total_amount">\$1,200.00</span>
 
 TECHNICAL REQUIREMENTS FOR FIXED DIMENSIONS:
 1. Output ONLY raw HTML with 100% inline CSS.
-2. FIXED PAGE DIMENSIONS: All content must be wrapped in a main container div with class "page-container" and exactly "width: $width; min-height: $minHeight; padding: ${documentType == DocumentType.businessCard ? '20px' : '40px'}; margin: 0 auto; background: white; box-sizing: border-box; position: relative; overflow: $overflow;".
-3. NON-RESPONSIVE DESIGN: The layout MUST be fixed at the dimensions above. Do NOT use percentage widths for main structures; use pixels or fixed ratios. This ensures a consistent look when printed or exported.
+2. PAGINATION: Use the manual page wrappers described above.
+3. NON-RESPONSIVE DESIGN: The layout MUST be fixed at the dimensions above. Do NOT use percentage widths for main structures; use pixels or fixed ratios.
 4. Use Flexbox or HTML Tables for layout. NEVER use 'display: grid'.
-5. Design: clean, minimal, premium. Ample white space.
-6. Professional typography: serif headers, sans-serif body.
-7. VIEWPORT: Include <meta name="viewport" content="width=${width.replaceAll('px', '')}"> in the <head> to ensure correct initial scaling on mobile devices (users will zoom in if needed).
-8. Return only the HTML starting with <!DOCTYPE html>.
-9. Do NOT wrap the output in markdown code fences.
+5. For all primary accents, use the CSS variable `var(--cv-primary)`.
+6. Design: clean, minimal, premium. Ample white space.
+7. Professional typography: Use system fonts (serif headers, sans-serif body).
+8. VIEWPORT: Include <meta name="viewport" content="width=${width.replaceAll('px', '')}"> in the <head>.
+9. Return only the HTML starting with <!DOCTYPE html>.
+10. Do NOT wrap the output in markdown code fences.
 ''';
   }
 

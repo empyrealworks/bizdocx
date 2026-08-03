@@ -200,6 +200,9 @@
   "phaseSavingSub": "Saving to Cloud and caching locally.",
   "phaseSavingVersionSub": "Archiving this version in your history.",
 
+  "phaseDeleting": "Deleting Document",
+  "phaseDeletingSub": "Removing document from cloud and local storage.",
+
   "success": "Success",
   "pleaseEnterTitleAndPrompt": "Please enter a title and prompt.",
   "topUpMessage": "Upgrade now to unlock professional designs and remove watermarks.",

@@ -1,49 +1,56 @@
 import 'dart:convert';
-import 'dart:io';
 import 'package:flutter/foundation.dart';
 
-import '../env/env.dart';
 import '../models/document_asset.dart';
 import '../models/user_context.dart';
 import '../models/document_template.dart';
 import '../models/user_profile.dart';
+import 'empyreal_api.dart';
 
+/// AI features, served by OpenAI through the empyreal-api Worker (no keys in
+/// the app). The app picks a model *class* per tier; the Worker maps classes
+/// to model IDs (MODEL_FAST / MODEL_SMART / MODEL_IMAGE in wrangler.jsonc).
 class AiGenerationService {
   AiGenerationService._();
   static final AiGenerationService instance = AiGenerationService._();
 
-  static final _apiKey = Env.geminiApiKey;
+  final _api = EmpyrealApi.instance;
 
-  // Model ID Constants - GA/Stable versions preferred for 3.x
-  static const _modelPro = 'gemini-3.1-pro';
-  static const _modelFlash36 = 'gemini-3.6-flash';
-  static const _modelFlashLite35 = 'gemini-3.5-flash-lite';
-  static const _modelImagePro = 'gemini-3.1-flash-image';
+  /// Paid tiers get the stronger model; free uses the fast one.
+  bool _isSmart(UserTier tier) => tier == UserTier.agency || tier == UserTier.solopreneur;
 
-  // Base URLs
-  static const _baseUrl = 'https://generativelanguage.googleapis.com/v1beta/models';
-
-  String _getTextModel(UserTier tier) {
+  /// Reasoning effort per tier, bumped for complex documents.
+  String _effort(UserTier tier, {bool isComplex = false}) {
     switch (tier) {
       case UserTier.agency:
-        return _modelPro;
+        return 'high';
       case UserTier.solopreneur:
-        return _modelFlash36;
+        return isComplex ? 'high' : 'medium';
       case UserTier.free:
-      default:
-        return _modelFlashLite35;
+        return 'low';
     }
   }
 
-  String _getThinkingLevel(String model, {bool isComplex = false}) {
-    if (model == _modelFlashLite35) return 'minimal';
-    if (model == _modelPro) return 'high';
-    // Default for 3.5 Flash is medium, but we can bump it for complex tasks
-    return isComplex ? 'high' : 'medium';
+  String _imageQuality(UserTier tier) {
+    switch (tier) {
+      case UserTier.agency:
+        return 'high';
+      case UserTier.solopreneur:
+        return 'medium';
+      case UserTier.free:
+        return 'low';
+    }
   }
 
-  String _getImageModel(UserTier tier) {
-    return _modelImagePro;
+  /// Maps "W:H" to the closest size the image model supports.
+  static String _imageSize(String? aspectRatio) {
+    final parts = (aspectRatio ?? '1:1').split(':');
+    final w = double.tryParse(parts.first) ?? 1;
+    final h = parts.length > 1 ? (double.tryParse(parts[1]) ?? 1) : 1;
+    final ratio = w / h;
+    if (ratio > 1.15) return '1536x1024';
+    if (ratio < 0.87) return '1024x1536';
+    return '1024x1024';
   }
 
   // ── Structural Document Generation ────────────────────────────────────────
@@ -56,8 +63,7 @@ class AiGenerationService {
     String? orientation,
     PaperSize paperSize = PaperSize.a4,
   }) async {
-    final model = _getTextModel(tier);
-    final thinkingLevel = _getThinkingLevel(model, isComplex: documentType == DocumentType.proposal || documentType == DocumentType.contract);
+    final isComplex = documentType == DocumentType.proposal || documentType == DocumentType.contract;
     final prompt = _buildStructuralPrompt(
       userPrompt: userPrompt,
       documentType: documentType,
@@ -66,8 +72,8 @@ class AiGenerationService {
       orientation: orientation,
       paperSize: paperSize,
     );
-    debugPrint('[AI] Structural prompt length: ${prompt.length} using $model ($thinkingLevel)');
-    return _callGenerateContent(model, prompt, thinkingLevel: thinkingLevel);
+    debugPrint('[AI] Structural prompt length: ${prompt.length} (${tier.name})');
+    return _generateHtml(prompt, smart: _isSmart(tier), effort: _effort(tier, isComplex: isComplex));
   }
 
   // ── Iterative Refinement ─────────────────────────────────────────────────
@@ -79,8 +85,6 @@ class AiGenerationService {
     required UserTier tier,
     PaperSize paperSize = PaperSize.a4,
   }) async {
-    final model = _getTextModel(tier);
-    final thinkingLevel = _getThinkingLevel(model, isComplex: true); // Refinement is iterative/agentic
     final logoInstruction = _logoInstruction(context, documentType);
 
     final continuousInstruction = paperSize == PaperSize.continuous
@@ -131,8 +135,9 @@ INSTRUCTIONS:
 7. Do NOT wrap the output in markdown code fences.
 ''';
 
-    debugPrint('[AI] Refinement prompt length: ${prompt.length} using $model ($thinkingLevel)');
-    return _callGenerateContent(model, prompt, thinkingLevel: thinkingLevel);
+    debugPrint('[AI] Refinement prompt length: ${prompt.length} (${tier.name})');
+    // Refinement is iterative, so treat it as complex.
+    return _generateHtml(prompt, smart: _isSmart(tier), effort: _effort(tier, isComplex: true));
   }
 
   // ── Graphical Asset Generation ───────────────────────────────
@@ -143,7 +148,6 @@ INSTRUCTIONS:
     DocumentTemplate? template,
     String? aspectRatio,
   }) async {
-    final model = _getImageModel(tier);
     final templateInstruction = template != null 
         ? '\nTEMPLATE STYLE: ${template.name} - ${template.promptInstructions}\n' 
         : '';
@@ -167,41 +171,12 @@ INSTRUCTION FOR REFINEMENT:
 ''';
 
     final refinedPrompt = await _refinePromptWithAi(instruction, tier);
-    debugPrint('[AI Image] Refined Prompt: $refinedPrompt using $model');
-    
-    final payload = {
-      'contents': [
-        {
-          'parts': [
-            {'text': refinedPrompt}
-          ]
-        }
-      ],
-      'generationConfig': {
-        // Sampling parameters (temperature, top_p, top_k) removed for 3.x
-      }
-    };
-
-    final url = '$_baseUrl/$model:generateContent?key=$_apiKey';
-    final response = await _post(url, payload);
-    
-    try {
-      final candidates = response['candidates'] as List;
-      if (candidates.isEmpty) throw Exception('No image candidates returned.');
-
-      final parts = candidates[0]['content']['parts'] as List;
-      final imagePart = parts.firstWhere((p) => p.containsKey('inlineData'), orElse: () => null);
-
-      if (imagePart == null) {
-        throw Exception('AI model did not return image data. Check if prompt violated safety filters.');
-      }
-
-      final base64String = imagePart['inlineData']['data'] as String;
-      return base64Decode(base64String);
-    } catch (e) {
-      debugPrint('[AI Image] Error parsing response: $e');
-      throw Exception('Image generation failed: invalid response schema or content.');
-    }
+    debugPrint('[AI Image] Refined Prompt: $refinedPrompt');
+    return _api.generateImage(
+      prompt: refinedPrompt,
+      size: _imageSize(aspectRatio),
+      quality: _imageQuality(tier),
+    );
   }
 
   // ── Scanned Document Intelligence ──────────────────────────────────────────
@@ -211,7 +186,6 @@ INSTRUCTION FOR REFINEMENT:
     required UserContext context,
     required UserTier tier,
   }) async {
-    const model = _modelPro; // Always use Pro for Vision/Extraction
     final logoInstruction = _logoInstruction(context, DocumentType.other);
     final primaryColor = context.brandColors.isNotEmpty ? context.brandColors.first : '#000000';
 
@@ -254,36 +228,16 @@ INSTRUCTIONS:
 Return ONLY the JSON object. No preamble, no markdown code fences.
 ''';
 
-    final payload = {
-      'contents': [
-        {
-          'parts': [
-            {'text': prompt},
-            {
-              'inlineData': {
-                'mimeType': 'image/png',
-                'data': base64Encode(imageBytes),
-              }
-            }
-          ]
-        }
-      ],
-      'generationConfig': {
-        'thinking_config': {'thinking_level': 'high'}, // Vision/Extraction requires deep reasoning
-        'responseMimeType': 'application/json',
-      },
-    };
-
-    final url = '$_baseUrl/$model:generateContent?key=$_apiKey';
-    final response = await _post(url, payload);
-    
-    try {
-      final text = response['candidates'][0]['content']['parts'][0]['text'] as String;
-      return jsonDecode(text) as Map<String, dynamic>;
-    } catch (e) {
-      debugPrint('[AI Scan] Error parsing response: $e');
-      throw Exception('Failed to analyze scanned document');
-    }
+    // Vision extraction always uses the strong model with deep reasoning.
+    final text = await _api.generate(
+      prompt: prompt,
+      smart: true,
+      effort: 'high',
+      json: true,
+      maxOutputTokens: 65536,
+      images: [AiImage(mimeType: _imageMime(imageBytes), bytes: imageBytes)],
+    );
+    return _decodeJson(text);
   }
 
   Future<Map<String, dynamic>> categorizeDocument({
@@ -292,8 +246,6 @@ Return ONLY the JSON object. No preamble, no markdown code fences.
     String? filename,
     String? businessMission,
   }) async {
-    const model = _modelFlashLite35; // Always use Flash-Lite for high-frequency categorization
-
     final prompt = '''
 Analyze the following document and determine its category and key metadata.
 Use the document content, filename, and business context provided below.
@@ -322,87 +274,48 @@ Return a JSON object with:
 Return ONLY the JSON object.
 ''';
 
-    final payload = {
-      'contents': [
-        {
-          'parts': [
-            {'text': prompt}
-          ]
-        }
-      ],
-      'generationConfig': {
-        'thinking_config': {'thinking_level': 'minimal'}, // Simple extraction/categorization
-        'responseMimeType': 'application/json',
-      },
-    };
-
-    final url = '$_baseUrl/$model:generateContent?key=$_apiKey';
-    final response = await _post(url, payload);
-    
-    try {
-      final text = response['candidates'][0]['content']['parts'][0]['text'] as String;
-      return jsonDecode(text) as Map<String, dynamic>;
-    } catch (e) {
-      debugPrint('[AI Categorize] Error parsing response: $e');
-      throw Exception('Failed to categorize document');
-    }
+    // High-frequency and simple: fast model, low effort.
+    final text = await _api.generate(prompt: prompt, json: true, effort: 'low', maxOutputTokens: 4096);
+    return _decodeJson(text);
   }
 
   // ── Helpers ───────────────────────────────────────────────────────────────
 
-  Future<String> _callGenerateContent(String model, String prompt, {String? thinkingLevel}) async {
-    final payload = {
-      'contents': [
-        {
-          'parts': [
-            {'text': prompt}
-          ]
-        }
-      ],
-      'generationConfig': {
-        'maxOutputTokens': 65536,
-        if (thinkingLevel != null) 'thinking_config': {'thinking_level': thinkingLevel},
-      },
-    };
-
-    final url = '$_baseUrl/$model:generateContent?key=$_apiKey';
-    final response = await _post(url, payload);
-    try {
-      final text =
-      response['candidates'][0]['content']['parts'][0]['text'] as String;
-      return _stripMarkdownFences(text);
-    } catch (e) {
-      debugPrint('[AI] Error parsing response: $e');
-      throw Exception('Failed to parse AI response');
-    }
-  }
-
-  Future<Map<String, dynamic>> _post(
-      String url, Map<String, dynamic> body) async {
-    final client = HttpClient();
-    try {
-      final uri = Uri.parse(url);
-      final request = await client.postUrl(uri);
-      request.headers.set('Content-Type', 'application/json');
-      request.add(utf8.encode(jsonEncode(body)));
-
-      final response = await request.close();
-      final responseBody = await response.transform(utf8.decoder).join();
-
-      if (response.statusCode != 200) {
-        debugPrint('[AI] HTTP ${response.statusCode}: $responseBody');
-        throw Exception('AI Service Error: ${response.statusCode}');
-      }
-
-      return jsonDecode(responseBody) as Map<String, dynamic>;
-    } finally {
-      client.close();
-    }
+  Future<String> _generateHtml(String prompt, {required bool smart, required String effort}) async {
+    final text = await _api.generate(
+      prompt: prompt,
+      smart: smart,
+      effort: effort,
+      maxOutputTokens: 65536,
+    );
+    return _stripMarkdownFences(text);
   }
 
   Future<String> _refinePromptWithAi(String instruction, UserTier tier) async {
-    final model = _getTextModel(tier);
-    return _callGenerateContent(model, instruction, thinkingLevel: 'low');
+    final text = await _api.generate(
+      prompt: instruction,
+      smart: _isSmart(tier),
+      effort: 'low',
+      maxOutputTokens: 4096,
+    );
+    return _stripMarkdownFences(text).trim();
+  }
+
+  Map<String, dynamic> _decodeJson(String text) {
+    final cleaned = _stripMarkdownFences(text).trim();
+    final start = cleaned.indexOf('{');
+    final end = cleaned.lastIndexOf('}');
+    if (start < 0 || end <= start) throw const FormatException('AI returned no JSON object');
+    return jsonDecode(cleaned.substring(start, end + 1)) as Map<String, dynamic>;
+  }
+
+  /// Sniffs PNG/JPEG/WebP magic bytes; scans are usually camera JPEGs.
+  static String _imageMime(Uint8List bytes) {
+    if (bytes.length > 3 && bytes[0] == 0xFF && bytes[1] == 0xD8) return 'image/jpeg';
+    if (bytes.length > 12 && bytes[8] == 0x57 && bytes[9] == 0x45 && bytes[10] == 0x42 && bytes[11] == 0x50) {
+      return 'image/webp';
+    }
+    return 'image/png';
   }
 
   /// Document types where embedding the logo makes sense.

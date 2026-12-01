@@ -520,53 +520,67 @@ wss.on('connection', (clientWs, req) => {
     logger.warn('Unauthorized WebSocket connection attempt', { ip: req.socket.remoteAddress });
     return clientWs.close(1008, 'Unauthorized'); // 1008 is the standard WS code for Policy Violation
   }
-  const geminiApiKey = process.env.GEMINI_API_KEY;
-
-  if (!geminiApiKey) {
-    logger.error('GEMINI_API_KEY missing in .env');
+  const openaiApiKey = process.env.OPENAI_API_KEY;
+  if (!openaiApiKey) {
+    logger.error('OPENAI_API_KEY missing in .env');
     return clientWs.close(1011, 'Server config error');
   }
 
-  const geminiUrl = `wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key=${geminiApiKey}`;
-  const geminiWs = new WebSocket(geminiUrl);
+  // The model is chosen here, not by the app, so a client can't switch to a
+  // pricier one. Default is the mini realtime model.
+  const model = process.env.OPENAI_REALTIME_MODEL || 'gpt-realtime-2.1-mini';
+  const upstream = new WebSocket(`wss://api.openai.com/v1/realtime?model=${encodeURIComponent(model)}`, {
+    headers: { Authorization: `Bearer ${openaiApiKey}` },
+  });
 
-  let isGeminiOpen = false;
+  let isUpstreamOpen = false;
   const messageQueue = [];
 
-  geminiWs.on('open', () => {
-    logger.info('🧠 Connected to Gemini Live API');
-    isGeminiOpen = true;
-    // Flush buffered setup messages to Gemini
-    while (messageQueue.length > 0) {
-      geminiWs.send(messageQueue.shift());
+  // Drop any model override the client tries to send in session.update.
+  const sanitize = (raw) => {
+    const text = raw.toString();
+    if (!text.includes('"session.update"')) return text;
+    try {
+      const msg = JSON.parse(text);
+      if (msg.type === 'session.update' && msg.session) delete msg.session.model;
+      return JSON.stringify(msg);
+    } catch {
+      return text;
     }
+  };
+
+  upstream.on('open', () => {
+    logger.info('🧠 Connected to OpenAI Realtime API', { model });
+    isUpstreamOpen = true;
+    while (messageQueue.length > 0) upstream.send(messageQueue.shift());
   });
 
-  // Route: App -> Gemini
+  // Route: App -> OpenAI
   clientWs.on('message', (message) => {
-    if (isGeminiOpen) geminiWs.send(message.toString());
-    else messageQueue.push(message.toString());
+    const text = sanitize(message);
+    if (isUpstreamOpen) upstream.send(text);
+    else messageQueue.push(text);
   });
 
-  // Route: Gemini -> App
-  geminiWs.on('message', (data) => {
+  // Route: OpenAI -> App
+  upstream.on('message', (data) => {
     if (clientWs.readyState === WebSocket.OPEN) clientWs.send(data.toString());
   });
 
   // Teardown
   clientWs.on('close', () => {
     logger.info('📱 Flutter App disconnected');
-    if (geminiWs.readyState === WebSocket.OPEN) geminiWs.close();
+    if (upstream.readyState === WebSocket.OPEN || upstream.readyState === WebSocket.CONNECTING) upstream.close();
   });
 
-  geminiWs.on('close', () => {
-    logger.info('🧠 Gemini Live API connection closed');
+  upstream.on('close', (code, reason) => {
+    logger.info('🧠 OpenAI Realtime connection closed', { code, reason: reason?.toString() });
     if (clientWs.readyState === WebSocket.OPEN) clientWs.close();
   });
 
   // Error Handling
   clientWs.on('error', (err) => logger.error('Client WS Error', { error: err.message }));
-  geminiWs.on('error', (err) => logger.error('Gemini WS Error', { error: err.message }));
+  upstream.on('error', (err) => logger.error('OpenAI WS Error', { error: err.message }));
 });
 
 module.exports = app;

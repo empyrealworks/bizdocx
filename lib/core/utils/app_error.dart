@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../l10n/app_localizations.dart';
+import '../../services/empyreal_api.dart';
 
 enum ErrorCategory {
   network,
@@ -50,6 +51,17 @@ class AppError {
   }
 
   factory AppError.map(dynamic error) {
+    // Worker calls say which feature failed; no need to sniff the text.
+    if (error is EmpyrealApiException) {
+      final details = error.toString();
+      if (error.isNetwork) return AppError(ErrorCategory.network, technicalDetails: details);
+      return switch (error.area) {
+        ApiArea.ai => AppError(ErrorCategory.ai, technicalDetails: details),
+        ApiArea.pdf => AppError(ErrorCategory.pdf, technicalDetails: details),
+        _ => AppError(ErrorCategory.generic, technicalDetails: details),
+      };
+    }
+
     final technical = error.toString().toLowerCase();
 
     if (technical.contains('quota') || technical.contains('limit') || technical.contains('credits') || technical.contains('429')) {

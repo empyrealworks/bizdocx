@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 import '../../env/env.dart';
 import '../../models/document_asset.dart';
 import '../../models/user_profile.dart';
+import '../../services/empyreal_api.dart';
 import '../../services/firebase_service.dart';
 import '../../services/local_cache_service.dart';
 
@@ -45,6 +46,23 @@ class HtmlToPdfPipeline {
     // 3. Prepare HTML
     final processedHtml = _prepareHtml(html, watermark: limits.watermarked);
 
+    // 4a. Cloudflare Browser Run via the Worker. Free plan: 1 request per
+    //     10 s and 10 browser-minutes a day; executive/continuous sizes are
+    //     not supported there. Any failure falls through to the engines below.
+    try {
+      final bytes = await EmpyrealApi.instance.renderPdf(
+        html: processedHtml,
+        paperSize: paperSize.name,
+      );
+      final file = await _cache.cachePdfBytes(bytes, uid, pid, docId);
+      await _cache.cacheHtml(html, uid, pid, docId);
+      debugPrint('[Pipeline] PDF saved — ${bytes.length} bytes via Browser Run');
+      return file;
+    } catch (e) {
+      debugPrint('[Pipeline] Browser Run unavailable, using pdf-engine: $e');
+    }
+
+    // 4b. pdf-engine, then the Cloud Run backup.
     final urls = [Env.pdfEngineUrl, Env.backupPdfEngineUrl];
 
     for (final url in urls) {

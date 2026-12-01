@@ -189,14 +189,14 @@
 
     <h1>Privacy Policy</h1>
     <p class="meta">
-      Effective Date: June 2025 &nbsp;·&nbsp;
+      Effective Date: December 2026 &nbsp;·&nbsp;
       Developed by <strong>Adeleke Olasope</strong> under <strong>Empyreal Works</strong>
     </p>
 
     <!-- Plain-language summary -->
     <div class="highlight">
       <p>🔒 &nbsp;<strong>Your business data stays private.</strong> We store only what's needed to run the app and never sell or share your information with advertisers.</p>
-      <p>🤖 &nbsp;<strong>AI generation</strong> sends your business context and prompt to Google's Gemini API — only when you tap Generate. Audio or sensitive file data is never transmitted.</p>
+      <p>🤖 &nbsp;<strong>AI generation</strong> sends your business context and prompt to OpenAI through our own server — only when you tap Generate or scan a document. Audio is never transmitted.</p>
       <p>☁️ &nbsp;<strong>All documents and portfolios</strong> are stored securely in Firebase with offline persistence — accessible even without an internet connection.</p>
       <p>🚫 &nbsp;<strong>No ads. No analytics SDKs. No third-party tracking.</strong></p>
     </div>
@@ -228,7 +228,7 @@
     <ul>
       <li>Business name, description, mission statement, and target audience</li>
       <li>Brand colour codes</li>
-      <li>Company logo (stored in Firebase Storage as an image file)</li>
+      <li>Company logo (stored as an image file in our Cloudflare R2 storage)</li>
       <li>Document IDs referencing your generated assets</li>
     </ul>
 
@@ -239,7 +239,7 @@
     <ul>
       <li>The document title, type, and original prompt</li>
       <li>HTML content for structural documents (invoices, proposals, contracts, etc.)</li>
-      <li>Firebase Storage URL for graphical assets (logos, icons)</li>
+      <li>Storage URL for graphical assets (logos, icons)</li>
       <li>Version history snapshots for structural documents</li>
     </ul>
 
@@ -255,18 +255,18 @@
     <!-- 3 -->
     <h2>3. How We Use Your Data</h2>
 
-    <p><strong>AI document generation</strong> <span class="badge badge-neutral">Gemini API</span></p>
+    <p><strong>AI document generation</strong> <span class="badge badge-neutral">OpenAI API</span></p>
     <div class="callout-alert">
       <p>
         When you tap <strong>Generate</strong>, your business context (name, mission, brand colours,
-        logo URL, target audience) and your document prompt are sent to Google's
-        Gemini API or Imagen API over HTTPS.
+        logo URL, target audience) and your document prompt are sent to the OpenAI API over HTTPS,
+        through our own server so that no AI keys are stored in the app. When you scan a document,
+        the photo is sent the same way so its contents can be extracted.
       </p>
       <p>
-        This is the only time your data is transmitted to a third party for processing.
-        We do not retain prompts or context data on third-party servers after the API call completes.
-        Google's own data handling is governed by the
-        <a href="https://ai.google.dev/terms" target="_blank" rel="noopener">Google Gemini API Terms of Service</a>.
+        OpenAI does not use API data to train its models and may keep it for up to 30 days for
+        abuse monitoring, as described in its
+        <a href="https://openai.com/policies/api-data-usage-policies" target="_blank" rel="noopener">API data usage policies</a>.
       </p>
     </div>
 
@@ -334,16 +334,16 @@
           <td>Stores your portfolios, documents, version history, and user profile in a private collection.</td>
         </tr>
         <tr>
-          <td>Firebase Storage</td>
-          <td>Stores uploaded logos and AI-generated image assets (logos, icons).</td>
+          <td>Cloudflare (Workers, R2 and Browser Run)</td>
+          <td>Runs our API server, stores uploaded logos and AI-generated image assets, and renders documents to PDF. <a href="https://www.cloudflare.com/privacypolicy/" target="_blank" rel="noopener">Privacy policy</a></td>
         </tr>
         <tr>
           <td>Firebase App Check</td>
           <td>Verifies that requests come from a legitimate build of the app to prevent abuse.</td>
         </tr>
         <tr>
-          <td>Google Gemini API</td>
-          <td>Generates structured document HTML from your prompt. <a href="https://ai.google.dev/terms" target="_blank" rel="noopener">Terms of service</a></td>
+          <td>OpenAI API</td>
+          <td>Generates document HTML and images from your prompt and reads scanned documents. <a href="https://openai.com/policies/api-data-usage-policies" target="_blank" rel="noopener">API data usage policies</a></td>
         </tr>
         <tr>
           <td>Google Imagen API</td>
@@ -367,7 +367,7 @@
     <ul>
       <li>Generated documents and portfolios remain in your account until you delete them or delete your account.</li>
       <li>Locally cached PDFs and images are stored on your device until you clear app data or uninstall the app.</li>
-      <li>Deleting a document removes it from Firestore and, for graphical assets, from Firebase Storage.</li>
+      <li>Deleting a document removes it from Firestore and, for graphical assets, from our file storage.</li>
       <li>Deleting your account removes all associated portfolios, documents, version history, and your user profile. This action is permanent and irreversible.</li>
       <li>To delete your account, go to <strong>Settings → Account → Delete My Data</strong> in the app.</li>
     </ul>

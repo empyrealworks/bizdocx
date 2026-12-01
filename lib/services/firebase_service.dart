@@ -2,7 +2,6 @@ import 'dart:io';
 import 'package:bizdocx/services/prefs_service.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/foundation.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:uuid/uuid.dart';
@@ -15,13 +14,14 @@ import '../models/document_version.dart';
 import '../models/user_context.dart';
 import '../models/user_profile.dart';
 import 'auth_security_service.dart';
+import 'empyreal_api.dart';
 
 class FirebaseService {
   FirebaseService._();
   static final FirebaseService instance = FirebaseService._();
 
   final _db = FirebaseFirestore.instance;
-  final _storage = FirebaseStorage.instance;
+  final _api = EmpyrealApi.instance;
   final _auth = FirebaseAuth.instance;
   final _uuid = const Uuid();
 
@@ -308,28 +308,35 @@ class FirebaseService {
     final user = _auth.currentUser;
     if (user == null) return;
 
-    final batch = _db.batch();
+    // Everything the user owns, including folders and version history
+    // (subcollections are not removed with their parent document).
+    final refs = <DocumentReference>[];
     final portfolios = await _db.collection(FirestorePaths.portfoliosCol(uid)).get();
     for (final p in portfolios.docs) {
       final docs = await _db.collection(FirestorePaths.documentsCol(uid, p.id)).get();
       for (final d in docs.docs) {
-        batch.delete(d.reference);
+        final versions = await _db.collection(FirestorePaths.versionsCol(uid, p.id, d.id)).get();
+        refs.addAll(versions.docs.map((v) => v.reference));
+        refs.add(d.reference);
       }
-      batch.delete(p.reference);
-      batch.delete(_db.doc(FirestorePaths.userContextDoc(uid, p.id)));
+      final folders = await _db.collection(FirestorePaths.foldersCol(uid, p.id)).get();
+      refs.addAll(folders.docs.map((f) => f.reference));
+      refs.add(_db.doc(FirestorePaths.userContextDoc(uid, p.id)));
+      refs.add(p.reference);
     }
-    batch.delete(_db.doc(FirestorePaths.user(uid)));
-    await batch.commit();
+    refs.add(_db.doc(FirestorePaths.user(uid)));
+
+    // Firestore batches are capped at 500 writes.
+    for (var i = 0; i < refs.length; i += 450) {
+      final batch = _db.batch();
+      for (final ref in refs.skip(i).take(450)) {
+        batch.delete(ref);
+      }
+      await batch.commit();
+    }
 
     try {
-      final userRef = _storage.ref('users/$uid');
-      final list = await userRef.listAll();
-      for (final prefix in list.prefixes) {
-        final folderList = await prefix.listAll();
-        for (final item in folderList.items) {
-          await item.delete();
-        }
-      }
+      await _api.deleteAllMyFiles();
     } catch (e) {
       debugPrint('[FirebaseService] Storage deletion warning: $e');
     }
@@ -516,7 +523,7 @@ class FirebaseService {
         .doc(FirestorePaths.document(uid, asset.portfolioId, asset.id))
         .delete();
     if (asset.isGraphical && asset.storageUrl != null) {
-      try { await _storage.refFromURL(asset.storageUrl!).delete(); } catch (_) {}
+      await _deleteByUrl(asset.storageUrl!);
     }
     await _db.doc(FirestorePaths.portfolio(uid, asset.portfolioId)).update({
       'documentIds': FieldValue.arrayRemove([asset.id]),
@@ -599,7 +606,7 @@ class FirebaseService {
       });
       // Storage deletion handled separately as batch doesn't support it
       if (asset.isGraphical && asset.storageUrl != null) {
-        try { await _storage.refFromURL(asset.storageUrl!).delete(); } catch (_) {}
+        await _deleteByUrl(asset.storageUrl!);
       }
     }
     await batch.commit();
@@ -733,9 +740,7 @@ class FirebaseService {
   Future<void> deleteLogo(String portfolioId) async {
     final uid = currentUid;
     try {
-      await _storage
-          .ref(FirestorePaths.logoPath(uid, portfolioId, 'logo.png'))
-          .delete();
+      await _api.deleteFile(FirestorePaths.logoPath(uid, portfolioId, 'logo.png'));
     } catch (_) {}
 
     final batch = _db.batch();
@@ -776,7 +781,7 @@ class FirebaseService {
     required String portfolioId,
     required String assetUrl,
   }) async {
-    try { await _storage.refFromURL(assetUrl).delete(); } catch (_) {}
+    await _deleteByUrl(assetUrl);
     await _db
         .doc(FirestorePaths.userContextDoc(currentUid, portfolioId))
         .update({
@@ -791,15 +796,22 @@ class FirebaseService {
     required String storagePath,
     String? contentType,
   }) async {
-    final ref = _storage.ref(storagePath);
-    final meta = contentType != null
-        ? SettableMetadata(contentType: contentType)
-        : null;
-    final task = await ref.putFile(file, meta);
-    return task.ref.getDownloadURL();
+    return _api.uploadFile(
+      path: storagePath,
+      file: file,
+      contentType: contentType ?? 'application/octet-stream',
+    );
   }
 
   Future<void> deleteStorageAsset(String storagePath) async {
-    try { await _storage.ref(storagePath).delete(); } catch (_) {}
+    try { await _api.deleteFile(storagePath); } catch (_) {}
+  }
+
+  /// Best-effort delete of a file by its download URL. Legacy Firebase
+  /// Storage URLs are skipped: that bucket is no longer reachable.
+  Future<void> _deleteByUrl(String url) async {
+    final path = EmpyrealApi.pathFromUrl(url);
+    if (path == null) return;
+    try { await _api.deleteFile(path); } catch (_) {}
   }
 }

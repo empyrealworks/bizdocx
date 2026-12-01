@@ -112,12 +112,19 @@ The core value proposition of BizDocx is AI-powered generation. We distinguish b
 
 ### 5.1 The Structural Pipeline (LLM + HTML)
 For text-based business documents (Contracts, Invoices, Letters), we generate semantic HTML. 
--   **Why HTML?** It is highly portable, easy for AI to generate structured layouts, and can be converted to PDF perfectly using the `pdf` package.
+-   **Why HTML?** It is highly portable, easy for AI to generate structured layouts, and renders to PDF faithfully in a headless browser (Cloudflare Browser Run first, then `pdf-engine`, then the Cloud Run backup; see `HtmlToPdfPipeline`).
 -   **State Management**: The `DocumentGenerationNotifier` tracks the "Phase" of generation (e.g., `fetchingContext`, `generating`, `saving`), allowing the UI to show precise progress to the user.
 
-### 5.2 The Graphical Pipeline (Stable Diffusion / DALL-E)
+### 5.2 The Graphical Pipeline (OpenAI Images)
 For visual assets (Logos, Social Media Posts), we generate binary image data.
--   **Storage Pattern**: Images are cached locally first (for immediate UI feedback), then uploaded to Firebase Storage, with the URL persisted in Firestore.
+-   **Storage Pattern**: Images are cached locally first (for immediate UI feedback), then uploaded to Cloudflare R2 through the empyreal-api Worker, with the URL persisted in Firestore.
+
+### 5.2.1 Backend: the empyreal-api Worker
+Firebase Storage, Cloud Functions and the Gemini API are no longer available to this project (no Blaze plan). All server work goes through the shared Cloudflare Worker (`../empyreal-api`) via `EmpyrealApi`, which signs every call with the user's Firebase ID token:
+-   **AI**: `generate` (text/vision) and `generateImage`. The app picks a model *class* per tier (`smart` or `fast`); the Worker maps classes to OpenAI model IDs. No AI key ever ships in the app.
+-   **Files**: `uploadFile` / `deleteFile` / `deleteAllMyFiles` (R2, rules mirror the old `storage.rules`).
+-   **PDF**: `renderPdf` (Browser Run).
+Do not reintroduce Gemini, `firebase_storage` or Cloud Functions, and do not delete the Cloud Run fallbacks: Blaze access may return.
 
 ### 5.3 Automated Categorization & Routing
 Upon generation, BizDocx doesn't just dump the file. It uses a secondary AI call to **categorize** the document.
@@ -143,7 +150,13 @@ class DocumentAsset with _$DocumentAsset {
 **Rationale**: Immutability eliminates side effects. When state changes, we create a new instance. This makes debugging easier as we can track the exact moment "State A" became "State B."
 
 ### Environment Safety
-Sensitive API keys and URLs are managed via `Envied`. This ensures that secrets are obfuscated in the binary and never committed to source control in plain text.
+URLs and client-side keys are managed via `Envied` so they are never committed to source control. Obfuscation is not secrecy: anything in the binary can be extracted, so provider secrets (OpenAI etc.) live only on the Worker.
+
+### Error Handling & Crashlytics
+-   **Users never see raw errors.** Never put `$e`, `e.toString()` or exception text in UI. Only actionable problems get specific messages (offline, plan limits, wrong password, re-sign-in); everything else shows the reassuring category message ("...our team has been notified").
+-   Show errors with `UiUtils.showSmartErrorSnackBar(context, e, stackTrace: st)` / `showSmartErrorDialog`, `SmartErrorWidget`, or `InlineError` in `AsyncValue.when(error:)`. Pass the **exception**. `showErrorSnackBar(String)` is only for validation prompts.
+-   Throw typed errors: `PlanLimitException` for plan limits, `EmpyrealApiException` (with its `ApiArea`) for Worker calls. `AppError.map` maps types, never error text (pinned by `test/core/utils/app_error_test.dart`).
+-   `ErrorReporter` is the only code that talks to Crashlytics: one non-fatal per error a user sees (deduplicated), `debugPrint` lines as breadcrumbs in release, and a network failure while online counted as our fault. Don't log prompts or business data with `debugPrint`.
 
 ---
 

@@ -800,32 +800,32 @@ class AppLocalizationsEs extends AppLocalizations {
       'Parece que hay un problema con su conexión a internet. Por favor, compruebe su señal e inténtelo de nuevo.';
 
   @override
-  String get errorQuotaTitle => 'Límite diario alcanzado';
+  String get errorQuotaTitle => 'Límite del plan alcanzado';
 
   @override
   String get errorQuotaMessage =>
-      'Ha alcanzado su límite de generación por hoy. Actualice su plan para seguir construyendo su centro de negocios.';
+      'Has alcanzado un límite de tu plan actual. Mejora tu plan o recarga créditos para seguir construyendo tu negocio.';
 
   @override
-  String get errorAiTitle => 'La IA está ocupada';
+  String get errorAiTitle => 'La IA no pudo terminar';
 
   @override
   String get errorAiMessage =>
-      'El motor de IA está ayudando a muchos otros negocios en este momento. Por favor, espere un momento e intente su solicitud de nuevo.';
+      'La IA no pudo completar esta solicitud. Nuestro equipo ha sido notificado. Inténtalo de nuevo en unos momentos.';
 
   @override
   String get errorPdfTitle => 'Problema de conversión a PDF';
 
   @override
   String get errorPdfMessage =>
-      'Tuvimos un pequeño contratiempo al convertir su diseño en un PDF. Intentar con un tamaño de papel diferente o simplificar su solicitud podría ayudar.';
+      'No pudimos convertir tu diseño en PDF en este momento. Nuestro equipo ha sido notificado. Inténtalo de nuevo en unos momentos.';
 
   @override
   String get errorGenericTitle => 'Contratiempo inesperado';
 
   @override
   String get errorGenericMessage =>
-      'Algo salió mal por nuestra parte. No se preocupe, su trabajo está a salvo. Por favor, inténtelo de nuevo en unos momentos.';
+      'Algo salió mal de nuestro lado. No te preocupes, tu trabajo está a salvo. Nuestro equipo ha sido notificado. Inténtalo de nuevo en unos momentos.';
 
   @override
   String get errorAuthTitle => 'Problema con la cuenta';

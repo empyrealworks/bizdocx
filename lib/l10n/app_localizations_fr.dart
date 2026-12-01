@@ -804,32 +804,32 @@ class AppLocalizationsFr extends AppLocalizations {
       'Il semble y avoir un problème avec votre connexion internet. Veuillez vérifier votre signal et réessayer.';
 
   @override
-  String get errorQuotaTitle => 'Limite quotidienne atteinte';
+  String get errorQuotaTitle => 'Limite du forfait atteinte';
 
   @override
   String get errorQuotaMessage =>
-      'Vous avez atteint votre limite de génération pour aujourd\'hui. Passez à un forfait supérieur pour continuer à développer votre centre d\'affaires.';
+      'Vous avez atteint une limite de votre forfait actuel. Passez à un forfait supérieur ou rechargez vos crédits pour continuer.';
 
   @override
-  String get errorAiTitle => 'L\'IA est occupée';
+  String get errorAiTitle => 'L\'IA n\'a pas pu terminer';
 
   @override
   String get errorAiMessage =>
-      'Le moteur d\'IA aide actuellement de nombreuses autres entreprises. Veuillez patienter un instant et renouveler votre demande.';
+      'L\'IA n\'a pas pu terminer cette demande. Notre équipe a été prévenue. Veuillez réessayer dans quelques instants.';
 
   @override
   String get errorPdfTitle => 'Problème de conversion PDF';
 
   @override
   String get errorPdfMessage =>
-      'Nous avons eu un petit contretemps lors de la conversion de votre création en PDF. Essayer un autre format de papier ou simplifier votre demande pourrait aider.';
+      'Nous n\'avons pas pu convertir votre design en PDF pour le moment. Notre équipe a été prévenue. Veuillez réessayer dans quelques instants.';
 
   @override
   String get errorGenericTitle => 'Contretemps inattendu';
 
   @override
   String get errorGenericMessage =>
-      'Une erreur s\'est produite de notre côté. Ne vous inquiétez pas, votre travail est en sécurité. Veuillez réessayer dans quelques instants.';
+      'Un problème est survenu de notre côté. Pas d\'inquiétude, votre travail est en sécurité. Notre équipe a été prévenue. Veuillez réessayer dans quelques instants.';
 
   @override
   String get errorAuthTitle => 'Problème de compte';

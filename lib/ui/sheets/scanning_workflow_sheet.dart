@@ -9,6 +9,7 @@ import '../../models/document_asset.dart';
 import '../../models/document_folder.dart';
 import '../../services/ai_generation_service.dart';
 import '../../services/firebase_service.dart';
+import '../../services/error_reporter.dart';
 
 class ScanningWorkflowSheet extends ConsumerStatefulWidget {
   const ScanningWorkflowSheet({super.key, required this.portfolioId});
@@ -55,9 +56,11 @@ class _ScanningWorkflowSheetState extends ConsumerState<ScanningWorkflowSheet> {
         _analysisResult = result;
         _isAnalyzing = false;
       });
-    } catch (e) {
+    } catch (e, st) {
+      final appError = await ErrorReporter.capture(e, st, reason: 'Scan analysis');
+      if (!mounted) return;
       setState(() {
-        _error = e.toString();
+        _error = appError.getMessage(context.l10n);
         _isAnalyzing = false;
       });
     }
@@ -119,9 +122,11 @@ class _ScanningWorkflowSheetState extends ConsumerState<ScanningWorkflowSheet> {
       }
 
       if (mounted) Navigator.pop(context);
-    } catch (e) {
+    } catch (e, st) {
+      final appError = await ErrorReporter.capture(e, st, reason: 'Scan save');
+      if (!mounted) return;
       setState(() {
-        _error = 'Failed to save: $e';
+        _error = appError.getMessage(context.l10n);
         _isAnalyzing = false;
       });
     }

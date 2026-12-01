@@ -794,32 +794,32 @@ class AppLocalizationsEn extends AppLocalizations {
       'It looks like there\'s a problem with your internet connection. Please check your signal and try again.';
 
   @override
-  String get errorQuotaTitle => 'Daily Limit Reached';
+  String get errorQuotaTitle => 'Plan Limit Reached';
 
   @override
   String get errorQuotaMessage =>
-      'You\'ve reached your generation limit for today. Upgrade your plan to keep building your business hub.';
+      'You\'ve reached a limit on your current plan. Upgrade or top up to keep building your business hub.';
 
   @override
-  String get errorAiTitle => 'AI is Busy';
+  String get errorAiTitle => 'AI Couldn\'t Finish';
 
   @override
   String get errorAiMessage =>
-      'The AI engine is currently helping many other businesses. Please give it a moment and try your request again.';
+      'The AI couldn\'t complete this request. Our team has been notified. Please try again in a few moments.';
 
   @override
   String get errorPdfTitle => 'PDF Conversion Issue';
 
   @override
   String get errorPdfMessage =>
-      'We had a small hiccup while turning your design into a PDF. Trying a different paper size or simplifying your prompt might help.';
+      'We couldn\'t turn your design into a PDF just now. Our team has been notified. Please try again in a few moments.';
 
   @override
   String get errorGenericTitle => 'Unexpected Hiccup';
 
   @override
   String get errorGenericMessage =>
-      'Something went wrong on our end. Don\'t worry, your work is safe. Please try again in a few moments.';
+      'Something went wrong on our end. Don\'t worry, your work is safe. Our team has been notified. Please try again in a few moments.';
 
   @override
   String get errorAuthTitle => 'Account Issue';

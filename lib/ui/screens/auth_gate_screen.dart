@@ -1,3 +1,5 @@
+import 'package:google_sign_in/google_sign_in.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -6,6 +8,7 @@ import '../../core/constants/app_colors.dart';
 import '../../core/extensions/context_extensions.dart';
 import '../../services/firebase_service.dart';
 import '../widgets/app_button.dart';
+import '../../services/error_reporter.dart';
 
 class AuthGateScreen extends ConsumerStatefulWidget {
   const AuthGateScreen({super.key});
@@ -61,12 +64,12 @@ class _AuthGateScreenState extends ConsumerState<AuthGateScreen> {
       }
       _failedAttempts = 0;
       _lockoutEndTime = null;
-    } catch (e) {
+    } catch (e, st) {
       _failedAttempts++;
       if (_failedAttempts >= 5) {
         _lockoutEndTime = DateTime.now().add(const Duration(seconds: 60));
       }
-      setState(() => _error = _parseError(e));
+      setState(() => _error = _parseError(e, st));
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -76,8 +79,13 @@ class _AuthGateScreenState extends ConsumerState<AuthGateScreen> {
     setState(() { _loading = true; _error = null; });
     try {
       await FirebaseService.instance.signInWithGoogle();
-    } catch (e) {
-      setState(() => _error = _parseError(e));
+    } on GoogleSignInException catch (e, st) {
+      // Closing the Google account picker isn't an error.
+      if (e.code != GoogleSignInExceptionCode.canceled) {
+        setState(() => _error = _parseError(e, st));
+      }
+    } catch (e, st) {
+      setState(() => _error = _parseError(e, st));
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -87,24 +95,33 @@ class _AuthGateScreenState extends ConsumerState<AuthGateScreen> {
     setState(() { _loading = true; _error = null; });
     try {
       await FirebaseService.instance.signInAnonymously();
-    } catch (e) {
-      setState(() => _error = _parseError(e));
+    } catch (e, st) {
+      setState(() => _error = _parseError(e, st));
     } finally {
       if (mounted) setState(() => _loading = false);
     }
   }
 
-  String _parseError(dynamic e) {
-    final s = e.toString();
+  String _parseError(Object e, [StackTrace? st]) {
+    final code = e is FirebaseAuthException ? e.code : e.toString();
     final l = context.l10n;
-    if (s.contains('user-not-found'))    return l.errorUserNotFound;
-    if (s.contains('wrong-password'))    return l.errorWrongPassword;
-    if (s.contains('email-already-in-use')) return l.errorEmailInUse;
-    if (s.contains('weak-password'))     return l.errorWeakPassword;
-    if (s.contains('invalid-email'))     return l.errorInvalidEmail;
-    if (s.contains('credential-already-in-use')) return "Email/account already in use. Please sign in instead.";
-    return l.errorGeneric;
+    // Mistakes the user can fix: specific message, nothing to report.
+    if (code.contains('user-not-found')) return l.errorUserNotFound;
+    // Firebase now answers wrong passwords with invalid-credential.
+    if (code.contains('wrong-password') || code.contains('invalid-credential') ||
+        code.contains('INVALID_LOGIN_CREDENTIALS')) {
+      return l.errorWrongPassword;
+    }
+    if (code.contains('email-already-in-use')) return l.errorEmailInUse;
+    if (code.contains('weak-password')) return l.errorWeakPassword;
+    if (code.contains('invalid-email')) return l.errorInvalidEmail;
+    if (code.contains('credential-already-in-use')) return "Email/account already in use. Please sign in instead.";
+    if (code.contains('network-request-failed')) return l.errorNetworkMessage;
+    // Anything else is ours: report it and stay generic.
+    ErrorReporter.record(e, st ?? StackTrace.current, reason: 'Sign-in');
+    return l.errorGenericMessage;
   }
+
 
   @override
   Widget build(BuildContext context) {

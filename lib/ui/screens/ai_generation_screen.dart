@@ -264,7 +264,7 @@ class _AiGenerationScreenState extends ConsumerState<AiGenerationScreen> {
           ),
         if (genState.hasError)
           SmartErrorWidget(
-            error: genState.error,
+            error: genState.error!,
             onDismiss: () => ref
                 .read(documentGenerationProvider(widget.portfolioId).notifier)
                 .reset(),

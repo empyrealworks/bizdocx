@@ -5,6 +5,7 @@ import '../../core/extensions/context_extensions.dart';
 import '../../core/utils/smart_field_utility.dart';
 import '../../models/document_asset.dart';
 import '../../services/firebase_service.dart';
+import '../../core/utils/ui_utils.dart';
 
 class SmartFieldEditorSheet extends ConsumerStatefulWidget {
   const SmartFieldEditorSheet({super.key, required this.asset, this.isDuplicating = false});
@@ -75,11 +76,9 @@ class _SmartFieldEditorSheetState extends ConsumerState<SmartFieldEditorSheet> {
           SnackBar(content: Text(widget.isDuplicating ? context.l10n.newDocumentCreated : context.l10n.documentUpdated)),
         );
       }
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(context.l10n.errorSaving(e.toString()))),
-        );
+    } catch (e, st) {
+        if (mounted) {
+          UiUtils.showSmartErrorSnackBar(context, e, stackTrace: st);
       }
     } finally {
       if (mounted) setState(() => _isSaving = false);

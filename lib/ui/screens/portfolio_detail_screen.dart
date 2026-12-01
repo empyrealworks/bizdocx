@@ -19,6 +19,7 @@ import '../sheets/edit_portfolio_sheet.dart';
 import '../sheets/scanning_workflow_sheet.dart';
 import '../widgets/document_tile.dart';
 import '../widgets/generation_state_overlay.dart';
+import '../widgets/inline_error.dart';
 
 class PortfolioDetailScreen extends ConsumerStatefulWidget {
   const PortfolioDetailScreen({super.key, required this.portfolioId});
@@ -171,11 +172,7 @@ class _PortfolioDetailScreenState
               Expanded(
                 child: documentsAsync.when(
                   loading: () => const Center(child: CircularProgressIndicator()),
-                  error: (e, _) => Center(
-                    child: Text('$e',
-                        style: TextStyle(
-                            color: Theme.of(context).colorScheme.error)),
-                  ),
+                  error: (e, st) => InlineError(error: e, stackTrace: st),
                   data: (docs) {
                     final filtered = _applyFilters(docs);
                     if (filtered.isEmpty) {

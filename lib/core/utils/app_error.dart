@@ -1,6 +1,12 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
 import '../../l10n/app_localizations.dart';
 import '../../services/empyreal_api.dart';
+import 'app_exceptions.dart';
 
 enum ErrorCategory {
   network,
@@ -11,11 +17,26 @@ enum ErrorCategory {
   generic,
 }
 
+/// What the user is told about an error, and whether we want an alert.
+///
+/// Policy: only errors the user can act on get a specific message (offline,
+/// plan limits, re-sign-in). Everything else gets the reassuring
+/// category message ("...our team has been notified") and is reported to
+/// Crashlytics by ErrorReporter. Technical details are never shown.
 class AppError {
   final ErrorCategory category;
+
+  /// For Crashlytics only; never displayed.
   final String? technicalDetails;
 
-  AppError(this.category, {this.technicalDetails});
+  /// True when this is a fault on our side that we want an alert for.
+  final bool reportable;
+
+  AppError(this.category, {this.technicalDetails, bool? reportable})
+      : reportable = reportable ??
+            !(category == ErrorCategory.quota ||
+                category == ErrorCategory.auth ||
+                category == ErrorCategory.network);
 
   String getTitle(AppLocalizations l) {
     switch (category) {
@@ -51,9 +72,13 @@ class AppError {
   }
 
   factory AppError.map(dynamic error) {
-    // Worker calls say which feature failed; no need to sniff the text.
+    if (error is AppError) return error;
+    final details = error.toString();
+
+    if (error is PlanLimitException) return AppError(ErrorCategory.quota, technicalDetails: details);
+
+    // Worker calls say which feature failed.
     if (error is EmpyrealApiException) {
-      final details = error.toString();
       if (error.isNetwork) return AppError(ErrorCategory.network, technicalDetails: details);
       return switch (error.area) {
         ApiArea.ai => AppError(ErrorCategory.ai, technicalDetails: details),
@@ -62,28 +87,32 @@ class AppError {
       };
     }
 
-    final technical = error.toString().toLowerCase();
-
-    if (technical.contains('quota') || technical.contains('limit') || technical.contains('credits') || technical.contains('429')) {
-      return AppError(ErrorCategory.quota, technicalDetails: error.toString());
-    }
-    
-    if (technical.contains('socket') || technical.contains('host') || technical.contains('connection') || technical.contains('network')) {
-      return AppError(ErrorCategory.network, technicalDetails: error.toString());
-    }
-
-    if (technical.contains('ai') || technical.contains('gemini') || technical.contains('safety') || technical.contains('model')) {
-      return AppError(ErrorCategory.ai, technicalDetails: error.toString());
-    }
-
-    if (technical.contains('pdf') || technical.contains('printing') || technical.contains('layout')) {
-      return AppError(ErrorCategory.pdf, technicalDetails: error.toString());
+    if (error is FirebaseException) {
+      switch (error.code) {
+        case 'network-request-failed':
+        case 'unavailable':
+          return AppError(ErrorCategory.network, technicalDetails: details);
+        case 'requires-recent-login':
+        case 'user-token-expired':
+        case 'user-disabled':
+          return AppError(ErrorCategory.auth, technicalDetails: details);
+        default:
+          return AppError(ErrorCategory.generic, technicalDetails: details);
+      }
     }
 
-    if (technical.contains('auth') || technical.contains('permission') || technical.contains('unauthorized')) {
-      return AppError(ErrorCategory.auth, technicalDetails: error.toString());
+    if (error is SocketException ||
+        error is TimeoutException ||
+        error is HandshakeException ||
+        error is http.ClientException) {
+      return AppError(ErrorCategory.network, technicalDetails: details);
     }
 
-    return AppError(ErrorCategory.generic, technicalDetails: error.toString());
+    // The PDF pipeline throws plain exceptions mentioning PDF.
+    if (details.toLowerCase().contains('pdf')) {
+      return AppError(ErrorCategory.pdf, technicalDetails: details);
+    }
+
+    return AppError(ErrorCategory.generic, technicalDetails: details);
   }
 }

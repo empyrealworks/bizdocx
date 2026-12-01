@@ -7,6 +7,7 @@ import 'package:image_picker/image_picker.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/extensions/context_extensions.dart';
 import '../../services/firebase_service.dart';
+import '../../services/error_reporter.dart';
 
 class AssetManagerSheet extends ConsumerStatefulWidget {
   const AssetManagerSheet({super.key, required this.portfolioId});
@@ -56,8 +57,9 @@ class _AssetManagerSheetState extends ConsumerState<AssetManagerSheet> {
           content: Text(context.l10n.logoUploaded),
         ));
       }
-    } catch (e) {
-      if (mounted) setState(() => _error = e.toString());
+    } catch (e, st) {
+      final appError = await ErrorReporter.capture(e, st, reason: 'Logo upload/delete');
+      if (mounted) setState(() => _error = appError.getMessage(context.l10n));
     } finally {
       if (mounted) setState(() => _uploading = false);
     }
@@ -89,8 +91,9 @@ class _AssetManagerSheetState extends ConsumerState<AssetManagerSheet> {
     try {
       await FirebaseService.instance.deleteLogo(widget.portfolioId);
       if (mounted) setState(() => _logoUrl = null);
-    } catch (e) {
-      if (mounted) setState(() => _error = e.toString());
+    } catch (e, st) {
+      final appError = await ErrorReporter.capture(e, st, reason: 'Logo upload/delete');
+      if (mounted) setState(() => _error = appError.getMessage(context.l10n));
     } finally {
       if (mounted) setState(() => _uploading = false);
     }

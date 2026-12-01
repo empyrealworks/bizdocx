@@ -1567,25 +1567,25 @@ abstract class AppLocalizations {
   /// No description provided for @errorQuotaTitle.
   ///
   /// In en, this message translates to:
-  /// **'Daily Limit Reached'**
+  /// **'Plan Limit Reached'**
   String get errorQuotaTitle;
 
   /// No description provided for @errorQuotaMessage.
   ///
   /// In en, this message translates to:
-  /// **'You\'ve reached your generation limit for today. Upgrade your plan to keep building your business hub.'**
+  /// **'You\'ve reached a limit on your current plan. Upgrade or top up to keep building your business hub.'**
   String get errorQuotaMessage;
 
   /// No description provided for @errorAiTitle.
   ///
   /// In en, this message translates to:
-  /// **'AI is Busy'**
+  /// **'AI Couldn\'t Finish'**
   String get errorAiTitle;
 
   /// No description provided for @errorAiMessage.
   ///
   /// In en, this message translates to:
-  /// **'The AI engine is currently helping many other businesses. Please give it a moment and try your request again.'**
+  /// **'The AI couldn\'t complete this request. Our team has been notified. Please try again in a few moments.'**
   String get errorAiMessage;
 
   /// No description provided for @errorPdfTitle.
@@ -1597,7 +1597,7 @@ abstract class AppLocalizations {
   /// No description provided for @errorPdfMessage.
   ///
   /// In en, this message translates to:
-  /// **'We had a small hiccup while turning your design into a PDF. Trying a different paper size or simplifying your prompt might help.'**
+  /// **'We couldn\'t turn your design into a PDF just now. Our team has been notified. Please try again in a few moments.'**
   String get errorPdfMessage;
 
   /// No description provided for @errorGenericTitle.
@@ -1609,7 +1609,7 @@ abstract class AppLocalizations {
   /// No description provided for @errorGenericMessage.
   ///
   /// In en, this message translates to:
-  /// **'Something went wrong on our end. Don\'t worry, your work is safe. Please try again in a few moments.'**
+  /// **'Something went wrong on our end. Don\'t worry, your work is safe. Our team has been notified. Please try again in a few moments.'**
   String get errorGenericMessage;
 
   /// No description provided for @errorAuthTitle.

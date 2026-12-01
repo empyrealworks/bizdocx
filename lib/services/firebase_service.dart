@@ -15,6 +15,7 @@ import '../models/user_context.dart';
 import '../models/user_profile.dart';
 import 'auth_security_service.dart';
 import 'empyreal_api.dart';
+import '../core/utils/app_exceptions.dart';
 
 class FirebaseService {
   FirebaseService._();
@@ -177,7 +178,7 @@ class FirebaseService {
       }
 
       if (profile.totalCredits < cost) {
-        throw Exception('Insufficient credits. Need $cost, have ${profile.totalCredits}. Please top up.');
+        throw PlanLimitException('Insufficient credits. Need $cost, have ${profile.totalCredits}. Please top up.');
       }
 
       int subBalance = profile.subscriptionCredits;
@@ -371,7 +372,7 @@ class FirebaseService {
     final limits = TierLimits.get(profile.tier);
     final countSnap = await _db.collection(FirestorePaths.portfoliosCol(uid)).count().get();
     if ((countSnap.count ?? 0) >= limits.maxWorkspaces) {
-      throw Exception('Workspace limit reached for your tier (${profile.tier.name.toUpperCase()}). Please upgrade to add more.');
+      throw PlanLimitException('Workspace limit reached for your tier (${profile.tier.name.toUpperCase()}). Please upgrade to add more.');
     }
 
     final id = _uuid.v4();

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:firebase_auth/firebase_auth.dart';
@@ -15,6 +16,7 @@ import '../models/user_profile.dart';
 import '../services/firebase_service.dart';
 import '../services/ai_generation_service.dart';
 import '../services/local_cache_service.dart';
+import '../services/error_reporter.dart';
 
 // ── Documents per Portfolio ───────────────────────────────────────────────────
 final documentListProvider =
@@ -153,8 +155,9 @@ class DocumentGenerationNotifier extends Notifier<GenerationState> {
           aspectRatio: aspectRatio,
         );
       }
-    } catch (e) {
+    } catch (e, st) {
       if (_isCancelled) return null;
+      unawaited(ErrorReporter.capture(e, st, reason: 'Document generation'));
       state = GenerationState(error: e);
       return null;
     }
@@ -415,8 +418,9 @@ class DocumentGenerationNotifier extends Notifier<GenerationState> {
 
       state = GenerationState(phase: GenerationPhase.idle, result: saved);
       return saved;
-    } catch (e) {
+    } catch (e, st) {
       if (_isCancelled) return null;
+      unawaited(ErrorReporter.capture(e, st, reason: 'Document generation'));
       state = GenerationState(error: e);
       return null;
     }
@@ -534,8 +538,9 @@ class DocumentGenerationNotifier extends Notifier<GenerationState> {
 
       state = GenerationState(phase: GenerationPhase.idle, result: saved);
       return saved;
-    } catch (e) {
+    } catch (e, st) {
       if (_isCancelled) return null;
+      unawaited(ErrorReporter.capture(e, st, reason: 'Document generation'));
       state = GenerationState(error: e);
       return null;
     }
@@ -547,7 +552,8 @@ class DocumentGenerationNotifier extends Notifier<GenerationState> {
       state = const GenerationState(phase: GenerationPhase.deleting);
       await FirebaseService.instance.deleteDocumentAsset(asset);
       state = const GenerationState(phase: GenerationPhase.idle);
-    } catch (e) {
+    } catch (e, st) {
+      unawaited(ErrorReporter.capture(e, st, reason: 'Document generation'));
       state = GenerationState(error: e);
     }
   }

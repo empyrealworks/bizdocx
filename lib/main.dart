@@ -22,6 +22,7 @@ import 'ui/widgets/privacy_overlay.dart';
 import 'ui/widgets/connectivity_wrapper.dart';
 import 'core/theme/app_theme.dart';
 import 'package:upgrader/upgrader.dart';
+import 'services/error_reporter.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -40,6 +41,9 @@ Future<void> main() async {
   await FirebaseService.initOfflinePersistence();
   await PrefsService.instance.init();
   await SecurityService.instance.init();
+
+  // Crashlytics: non-fatal reports, breadcrumbs, user id (see ErrorReporter)
+  await ErrorReporter.init();
 
   // Pass all uncaught "fatal" errors from the framework to Crashlytics
   FlutterError.onError = FirebaseCrashlytics.instance.recordFlutterFatalError;

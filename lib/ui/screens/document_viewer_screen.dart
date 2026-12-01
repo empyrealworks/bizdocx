@@ -24,6 +24,7 @@ import '../sheets/signature_sheet.dart';
 import '../sheets/version_history_sheet.dart';
 import '../widgets/generation_state_overlay.dart';
 import '../widgets/smart_error_widget.dart';
+import '../widgets/inline_error.dart';
 
 class DocumentViewerScreen extends ConsumerStatefulWidget {
   const DocumentViewerScreen({super.key, required this.asset});
@@ -146,9 +147,9 @@ class _DocumentViewerScreenState
         // Track first export for review prompt
         await ReviewService.instance.markFirstExportDone();
         _checkReviewPrompt();
-      } catch (e) {
+      } catch (e, st) {
         if (mounted) {
-          UiUtils.showErrorSnackBar(context, context.l10n.exportFailed(e.toString()));
+          UiUtils.showSmartErrorSnackBar(context, e, stackTrace: st);
         }
       } finally {
         if (mounted) setState(() => _exporting = false);
@@ -377,7 +378,7 @@ class _DocumentViewerScreenState
         const _ExportOverlay(),
       if (genState.hasError)
         SmartErrorWidget(
-          error: genState.error,
+          error: genState.error!,
           onDismiss: () => ref
               .read(documentGenerationProvider(_asset.portfolioId).notifier)
               .reset(),
@@ -621,7 +622,7 @@ class _PdfViewer extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     return ref.watch(offlineFileProvider(asset)).when(
       loading: () => const Center(child: CircularProgressIndicator()),
-      error: (e, _) => Center(child: Text('Error: $e')),
+      error: (e, st) => InlineError(error: e, stackTrace: st),
       data: (file) {
         if (file == null) return const Center(child: Text('No PDF file'));
         return PdfViewer.file(file.path);
@@ -639,11 +640,7 @@ class _GraphicalViewer extends ConsumerWidget {
     final l = context.l10n;
     return ref.watch(offlineFileProvider(asset)).when(
       loading: () => const Center(child: CircularProgressIndicator()),
-      error: (e, _) => Center(
-        child: Text(l.couldNotLoad(e.toString()),
-            style: TextStyle(
-                color: Theme.of(context).colorScheme.error)),
-      ),
+      error: (e, st) => InlineError(error: e, stackTrace: st),
       data: (file) {
         if (file != null) {
           return Center(child: InteractiveViewer(

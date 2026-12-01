@@ -171,7 +171,7 @@ INSTRUCTION FOR REFINEMENT:
 ''';
 
     final refinedPrompt = await _refinePromptWithAi(instruction, tier);
-    debugPrint('[AI Image] Refined Prompt: $refinedPrompt');
+    debugPrint('[AI Image] Refined prompt: ${refinedPrompt.length} chars');
     return _api.generateImage(
       prompt: refinedPrompt,
       size: _imageSize(aspectRatio),
@@ -305,8 +305,12 @@ Return ONLY the JSON object.
     final cleaned = _stripMarkdownFences(text).trim();
     final start = cleaned.indexOf('{');
     final end = cleaned.lastIndexOf('}');
-    if (start < 0 || end <= start) throw const FormatException('AI returned no JSON object');
-    return jsonDecode(cleaned.substring(start, end + 1)) as Map<String, dynamic>;
+    try {
+      if (start < 0 || end <= start) throw const FormatException('no JSON object');
+      return jsonDecode(cleaned.substring(start, end + 1)) as Map<String, dynamic>;
+    } on FormatException catch (e) {
+      throw EmpyrealApiException('bad_output', 'AI returned invalid JSON: ${e.message}', area: ApiArea.ai);
+    }
   }
 
   /// Sniffs PNG/JPEG/WebP magic bytes; scans are usually camera JPEGs.

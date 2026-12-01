@@ -105,6 +105,7 @@ class DocumentGenerationNotifier extends Notifier<GenerationState> {
     final ai = AiGenerationService.instance;
     const uuid = Uuid();
     _isCancelled = false;
+    UsageCharge? charge; // refunded if the user ends up with nothing
 
     try {
       state = const GenerationState(phase: GenerationPhase.fetchingContext);
@@ -115,7 +116,7 @@ class DocumentGenerationNotifier extends Notifier<GenerationState> {
       state = const GenerationState(phase: GenerationPhase.checkingLimits);
       
       // Fixed: Pass type to correctly calculate cost (15 or 100)
-      await fb.trackUsage(pipeline: pipeline, type: type); 
+      charge = await fb.trackUsage(pipeline: pipeline, type: type);
       _checkCancelled();
 
       state = const GenerationState(phase: GenerationPhase.generating);
@@ -156,6 +157,8 @@ class DocumentGenerationNotifier extends Notifier<GenerationState> {
         );
       }
     } catch (e, st) {
+      // Failed or cancelled after paying: give the credits back.
+      if (charge != null) unawaited(FirebaseService.instance.refundUsage(charge));
       if (_isCancelled) return null;
       unawaited(ErrorReporter.capture(e, st, reason: 'Document generation'));
       state = GenerationState(error: e);
@@ -360,6 +363,7 @@ class DocumentGenerationNotifier extends Notifier<GenerationState> {
     final fb = FirebaseService.instance;
     final ai = AiGenerationService.instance;
     _isCancelled = false;
+    UsageCharge? charge; // refunded if the user ends up with nothing
 
     try {
       // 1. Fetch context
@@ -369,7 +373,7 @@ class DocumentGenerationNotifier extends Notifier<GenerationState> {
 
       // NEW: Credit tracking for refinement (free iterations or 5 credits)
       state = const GenerationState(phase: GenerationPhase.checkingLimits);
-      await fb.trackUsage(
+      charge = await fb.trackUsage(
         pipeline: AssetPipeline.structural,
         existingAsset: existingAsset,
       );
@@ -419,6 +423,8 @@ class DocumentGenerationNotifier extends Notifier<GenerationState> {
       state = GenerationState(phase: GenerationPhase.idle, result: saved);
       return saved;
     } catch (e, st) {
+      // Failed or cancelled after paying: give the credits back.
+      if (charge != null) unawaited(FirebaseService.instance.refundUsage(charge));
       if (_isCancelled) return null;
       unawaited(ErrorReporter.capture(e, st, reason: 'Document generation'));
       state = GenerationState(error: e);
@@ -434,6 +440,7 @@ class DocumentGenerationNotifier extends Notifier<GenerationState> {
     final ai = AiGenerationService.instance;
     const uuid = Uuid();
     _isCancelled = false;
+    UsageCharge? charge; // refunded if the user ends up with nothing
 
     try {
       state = const GenerationState(phase: GenerationPhase.fetchingContext);
@@ -441,7 +448,7 @@ class DocumentGenerationNotifier extends Notifier<GenerationState> {
       _checkCancelled();
 
       state = const GenerationState(phase: GenerationPhase.checkingLimits);
-      await fb.trackUsage(pipeline: AssetPipeline.pdf, type: DocumentType.other);
+      charge = await fb.trackUsage(pipeline: AssetPipeline.pdf, type: DocumentType.other);
       _checkCancelled();
 
       state = const GenerationState(phase: GenerationPhase.saving);
@@ -539,6 +546,8 @@ class DocumentGenerationNotifier extends Notifier<GenerationState> {
       state = GenerationState(phase: GenerationPhase.idle, result: saved);
       return saved;
     } catch (e, st) {
+      // Failed or cancelled after paying: give the credits back.
+      if (charge != null) unawaited(FirebaseService.instance.refundUsage(charge));
       if (_isCancelled) return null;
       unawaited(ErrorReporter.capture(e, st, reason: 'Document generation'));
       state = GenerationState(error: e);
@@ -553,7 +562,7 @@ class DocumentGenerationNotifier extends Notifier<GenerationState> {
       await FirebaseService.instance.deleteDocumentAsset(asset);
       state = const GenerationState(phase: GenerationPhase.idle);
     } catch (e, st) {
-      unawaited(ErrorReporter.capture(e, st, reason: 'Document generation'));
+      unawaited(ErrorReporter.capture(e, st, reason: 'Document deletion'));
       state = GenerationState(error: e);
     }
   }

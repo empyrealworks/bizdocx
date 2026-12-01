@@ -147,15 +147,17 @@ class FirebaseService {
 
   // ── Usage Tracking & Credits ─────────────────────────────────────────────
   
-  Future<void> trackUsage({
+  /// Deducts the credits for one generation and returns what was taken, so
+  /// it can be given back with [refundUsage] if the user gets nothing.
+  Future<UsageCharge> trackUsage({
     required AssetPipeline pipeline,
     DocumentType? type,
     DocumentAsset? existingAsset,
     bool isFinalImage = false,
   }) async {
     final docRef = _db.doc(FirestorePaths.user(currentUid));
-    
-    await _db.runTransaction((tx) async {
+
+    return _db.runTransaction<UsageCharge>((tx) async {
       final snap = await tx.get(docRef);
       if (!snap.exists) throw Exception('User profile not found.');
       
@@ -184,13 +186,10 @@ class FirebaseService {
       int subBalance = profile.subscriptionCredits;
       int topBalance = profile.topUpCredits;
 
-      if (subBalance >= cost) {
-        subBalance -= cost;
-      } else {
-        int remainder = cost - subBalance;
-        subBalance = 0;
-        topBalance -= remainder;
-      }
+      final fromSubscription = subBalance >= cost ? cost : subBalance;
+      final fromTopUp = cost - fromSubscription;
+      subBalance -= fromSubscription;
+      topBalance -= fromTopUp;
 
       profile = profile.copyWith(
         subscriptionCredits: subBalance,
@@ -200,11 +199,36 @@ class FirebaseService {
       
       tx.update(docRef, profile.toFirestore());
       
+      String? revisedAssetPath;
       if (existingAsset != null && pipeline == AssetPipeline.structural) {
          final assetRef = _db.doc(FirestorePaths.document(currentUid, existingAsset.portfolioId, existingAsset.id));
          tx.update(assetRef, {'revisionCount': existingAsset.revisionCount + 1});
+         revisedAssetPath = assetRef.path;
       }
+      return UsageCharge(
+        fromSubscription: fromSubscription,
+        fromTopUp: fromTopUp,
+        revisedAssetPath: revisedAssetPath,
+      );
     });
+  }
+
+  /// Gives back a [trackUsage] charge when the generation failed or was
+  /// cancelled, to the same credit buckets it came from.
+  Future<void> refundUsage(UsageCharge charge) async {
+    if (charge.total == 0 && charge.revisedAssetPath == null) return;
+    final batch = _db.batch();
+    if (charge.total > 0) {
+      batch.update(_db.doc(FirestorePaths.user(currentUid)), {
+        'subscriptionCredits': FieldValue.increment(charge.fromSubscription),
+        'topUpCredits': FieldValue.increment(charge.fromTopUp),
+        'updatedAt': Timestamp.now(),
+      });
+    }
+    if (charge.revisedAssetPath != null) {
+      batch.update(_db.doc(charge.revisedAssetPath!), {'revisionCount': FieldValue.increment(-1)});
+    }
+    await batch.commit();
   }
 
   Future<void> processSubscriptionChange({
@@ -815,4 +839,17 @@ class FirebaseService {
     if (path == null) return;
     try { await _api.deleteFile(path); } catch (_) {}
   }
+}
+
+/// Credits taken by one [FirebaseService.trackUsage] call.
+class UsageCharge {
+  const UsageCharge({required this.fromSubscription, required this.fromTopUp, this.revisedAssetPath});
+
+  final int fromSubscription;
+  final int fromTopUp;
+
+  /// Document whose revision counter was bumped, to undo on refund.
+  final String? revisedAssetPath;
+
+  int get total => fromSubscription + fromTopUp;
 }

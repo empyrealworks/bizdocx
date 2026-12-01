@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -26,6 +27,7 @@ class _ScanningWorkflowSheetState extends ConsumerState<ScanningWorkflowSheet> {
   
   Map<String, dynamic>? _analysisResult;
   String? _error;
+  UsageCharge? _charge;
 
   Future<void> _pickImage(ImageSource source) async {
     try {
@@ -43,8 +45,8 @@ class _ScanningWorkflowSheetState extends ConsumerState<ScanningWorkflowSheet> {
       final context = await fb.fetchContext(widget.portfolioId);
       final profile = await fb.fetchProfile();
 
-      // Track usage for scanning (billed as structural)
-      await fb.trackUsage(pipeline: AssetPipeline.structural, type: DocumentType.other);
+      // Track usage for scanning (billed as structural); refunded on failure.
+      _charge = await fb.trackUsage(pipeline: AssetPipeline.structural, type: DocumentType.other);
 
       final result = await AiGenerationService.instance.analyzeScannedDocument(
         imageBytes: bytes,
@@ -57,6 +59,9 @@ class _ScanningWorkflowSheetState extends ConsumerState<ScanningWorkflowSheet> {
         _isAnalyzing = false;
       });
     } catch (e, st) {
+      final charge = _charge;
+      _charge = null;
+      if (charge != null) unawaited(FirebaseService.instance.refundUsage(charge));
       final appError = await ErrorReporter.capture(e, st, reason: 'Scan analysis');
       if (!mounted) return;
       setState(() {
@@ -123,6 +128,9 @@ class _ScanningWorkflowSheetState extends ConsumerState<ScanningWorkflowSheet> {
 
       if (mounted) Navigator.pop(context);
     } catch (e, st) {
+      final charge = _charge;
+      _charge = null;
+      if (charge != null) unawaited(FirebaseService.instance.refundUsage(charge));
       final appError = await ErrorReporter.capture(e, st, reason: 'Scan save');
       if (!mounted) return;
       setState(() {

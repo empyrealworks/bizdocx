@@ -472,6 +472,13 @@ class AppLocalizationsEs extends AppLocalizations {
       'Archivando esta versión en tu historial.';
 
   @override
+  String get phaseDeleting => 'Eliminando documento';
+
+  @override
+  String get phaseDeletingSub =>
+      'Eliminando el documento de la nube y del almacenamiento local.';
+
+  @override
   String get success => 'Éxito';
 
   @override
@@ -784,6 +791,48 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get dismiss => 'Descartar';
+
+  @override
+  String get errorNetworkTitle => 'Problema de conexión';
+
+  @override
+  String get errorNetworkMessage =>
+      'Parece que hay un problema con su conexión a internet. Por favor, compruebe su señal e inténtelo de nuevo.';
+
+  @override
+  String get errorQuotaTitle => 'Límite del plan alcanzado';
+
+  @override
+  String get errorQuotaMessage =>
+      'Has alcanzado un límite de tu plan actual. Mejora tu plan o recarga créditos para seguir construyendo tu negocio.';
+
+  @override
+  String get errorAiTitle => 'La IA no pudo terminar';
+
+  @override
+  String get errorAiMessage =>
+      'La IA no pudo completar esta solicitud. Nuestro equipo ha sido notificado. Inténtalo de nuevo en unos momentos.';
+
+  @override
+  String get errorPdfTitle => 'Problema de conversión a PDF';
+
+  @override
+  String get errorPdfMessage =>
+      'No pudimos convertir tu diseño en PDF en este momento. Nuestro equipo ha sido notificado. Inténtalo de nuevo en unos momentos.';
+
+  @override
+  String get errorGenericTitle => 'Contratiempo inesperado';
+
+  @override
+  String get errorGenericMessage =>
+      'Algo salió mal de nuestro lado. No te preocupes, tu trabajo está a salvo. Nuestro equipo ha sido notificado. Inténtalo de nuevo en unos momentos.';
+
+  @override
+  String get errorAuthTitle => 'Problema con la cuenta';
+
+  @override
+  String get errorAuthMessage =>
+      'No pudimos verificar su cuenta. Por favor, cierre la sesión y vuelva a iniciarla para continuar.';
 
   @override
   String get newDocumentDetails => 'Detalles del nuevo documento';

@@ -1,3 +1,4 @@
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
@@ -6,6 +7,7 @@ import '../../core/extensions/context_extensions.dart';
 import '../../core/utils/ui_utils.dart';
 import '../../services/firebase_service.dart';
 import '../widgets/app_button.dart';
+import '../../services/error_reporter.dart';
 
 class ForgotPasswordScreen extends StatefulWidget {
   const ForgotPasswordScreen({super.key});
@@ -33,19 +35,21 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
     try {
       await FirebaseService.instance.sendPasswordReset(_emailCtrl.text.trim());
       setState(() => _sent = true);
-    } catch (e) {
-      setState(() => _error = _parseError(e));
+    } catch (e, st) {
+      setState(() => _error = _parseError(e, st));
     } finally {
       if (mounted) setState(() => _loading = false);
     }
   }
 
-  String _parseError(dynamic e) {
-    final s = e.toString();
+  String _parseError(Object e, [StackTrace? st]) {
+    final s = e is FirebaseAuthException ? e.code : e.toString();
     final l = context.l10n;
     if (s.contains('user-not-found')) return l.errorUserNotFound;
     if (s.contains('invalid-email')) return l.errorInvalidEmail;
-    return l.errorGeneric;
+    if (s.contains('network-request-failed')) return l.errorNetworkMessage;
+    ErrorReporter.record(e, st ?? StackTrace.current, reason: 'Password reset');
+    return l.errorGenericMessage;
   }
 
   @override

@@ -1,0 +1,733 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Empyreal PDF Engine — API Documentation</title>
+  <style>
+    :root {
+      --bg: #0e0f11;
+      --surface: #16181c;
+      --surface2: #1e2126;
+      --border: rgba(255,255,255,0.07);
+      --border2: rgba(255,255,255,0.12);
+      --text: #e8eaf0;
+      --muted: #8b909e;
+      --accent: #5e9eff;
+      --accent-dim: rgba(94,158,255,0.12);
+      --green: #3ecf8e;
+      --green-dim: rgba(62,207,142,0.1);
+      --yellow: #f0c040;
+      --yellow-dim: rgba(240,192,64,0.1);
+      --red: #f56565;
+      --red-dim: rgba(245,101,101,0.1);
+      --purple: #a78bfa;
+      --purple-dim: rgba(167,139,250,0.1);
+      --radius: 8px;
+      --radius-lg: 12px;
+      --mono: 'JetBrains Mono', 'Fira Code', 'Cascadia Code', ui-monospace, monospace;
+      --sans: 'Inter', system-ui, sans-serif;
+    }
+
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap');
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      font-size: 15px;
+      line-height: 1.7;
+    }
+
+    /* ── Layout ── */
+    .layout { display: flex; min-height: 100vh; }
+
+    .sidebar {
+      width: 260px;
+      flex-shrink: 0;
+      background: var(--surface);
+      border-right: 1px solid var(--border);
+      padding: 2rem 1.5rem;
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      overflow-y: auto;
+    }
+
+    .main { flex: 1; min-width: 0; padding: 3rem 4rem; max-width: 860px; }
+
+    /* ── Sidebar ── */
+    .logo {
+      font-size: 13px;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 2rem;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .logo-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); display: inline-block; }
+
+    .nav-group { margin-bottom: 1.5rem; }
+    .nav-label {
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 0.5rem;
+    }
+    .nav-link {
+      display: block;
+      padding: 5px 10px;
+      border-radius: var(--radius);
+      color: var(--muted);
+      text-decoration: none;
+      font-size: 14px;
+      transition: all 0.15s;
+    }
+    .nav-link:hover { background: var(--surface2); color: var(--text); }
+    .nav-link.active { background: var(--accent-dim); color: var(--accent); }
+    .nav-method {
+      display: inline-block;
+      font-size: 10px;
+      font-weight: 600;
+      font-family: var(--mono);
+      padding: 1px 6px;
+      border-radius: 4px;
+      margin-right: 6px;
+    }
+    .m-get { background: var(--green-dim); color: var(--green); }
+    .m-post { background: var(--accent-dim); color: var(--accent); }
+
+    /* ── Content ── */
+    h1 { font-size: 28px; font-weight: 600; margin-bottom: 0.5rem; }
+    h2 { font-size: 20px; font-weight: 600; margin: 2.5rem 0 1rem; padding-top: 2rem; border-top: 1px solid var(--border); }
+    h2:first-of-type { border-top: none; padding-top: 0; margin-top: 1rem; }
+    h3 { font-size: 15px; font-weight: 600; margin: 1.5rem 0 0.5rem; color: var(--text); }
+
+    p { margin-bottom: 1rem; color: var(--text); }
+    p.muted { color: var(--muted); font-size: 14px; }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 12px;
+      font-weight: 600;
+      font-family: var(--mono);
+      padding: 3px 10px;
+      border-radius: var(--radius);
+    }
+    .badge-green { background: var(--green-dim); color: var(--green); }
+    .badge-blue { background: var(--accent-dim); color: var(--accent); }
+    .badge-yellow { background: var(--yellow-dim); color: var(--yellow); }
+    .badge-red { background: var(--red-dim); color: var(--red); }
+    .badge-purple { background: var(--purple-dim); color: var(--purple); }
+
+    /* ── Endpoint cards ── */
+    .endpoint {
+      border: 1px solid var(--border2);
+      border-radius: var(--radius-lg);
+      overflow: hidden;
+      margin: 1.5rem 0;
+    }
+    .endpoint-header {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 1rem 1.25rem;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+    }
+    .method {
+      font-family: var(--mono);
+      font-size: 12px;
+      font-weight: 600;
+      padding: 4px 10px;
+      border-radius: 6px;
+      min-width: 52px;
+      text-align: center;
+    }
+    .method-get { background: var(--green-dim); color: var(--green); }
+    .method-post { background: var(--accent-dim); color: var(--accent); }
+
+    .path {
+      font-family: var(--mono);
+      font-size: 14px;
+      color: var(--text);
+    }
+    .endpoint-desc { padding: 1.25rem; font-size: 14px; color: var(--muted); border-bottom: 1px solid var(--border); }
+    .endpoint-desc:last-child { border-bottom: none; }
+
+    /* ── Code blocks ── */
+    .code-block {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+      margin: 1rem 0;
+      font-size: 13.5px;
+    }
+    .code-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 14px;
+      background: var(--surface2);
+      border-bottom: 1px solid var(--border);
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+    .code-block pre {
+      padding: 1rem 1.25rem;
+      overflow-x: auto;
+      font-family: var(--mono);
+      line-height: 1.6;
+      color: var(--text);
+    }
+    .c-key { color: #79c0ff; }
+    .c-str { color: #a5d6ff; }
+    .c-num { color: var(--green); }
+    .c-bool { color: var(--purple); }
+    .c-comment { color: var(--muted); font-style: italic; }
+    .c-method { color: #ff7b72; }
+    .c-url { color: var(--yellow); }
+
+    /* ── Parameter tables ── */
+    .param-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13.5px;
+      margin: 1rem 0;
+    }
+    .param-table th {
+      text-align: left;
+      padding: 8px 12px;
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.07em;
+      text-transform: uppercase;
+      color: var(--muted);
+      border-bottom: 1px solid var(--border2);
+    }
+    .param-table td {
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+    .param-table tr:last-child td { border-bottom: none; }
+    .param-name { font-family: var(--mono); color: var(--accent); font-size: 13px; }
+    .param-type { font-family: var(--mono); color: var(--purple); font-size: 12px; }
+    .param-req { font-family: var(--mono); font-size: 11px; font-weight: 600; }
+    .req { color: var(--red); }
+    .opt { color: var(--muted); }
+    .param-default { font-family: var(--mono); color: var(--green); font-size: 12px; }
+
+    /* ── Alert boxes ── */
+    .alert {
+      padding: 12px 16px;
+      border-radius: var(--radius);
+      font-size: 14px;
+      margin: 1rem 0;
+      display: flex;
+      gap: 10px;
+      align-items: flex-start;
+    }
+    .alert-icon { font-size: 16px; flex-shrink: 0; margin-top: 1px; }
+    .alert-info { background: var(--accent-dim); border: 1px solid rgba(94,158,255,0.2); color: #93c5fd; }
+    .alert-warn { background: var(--yellow-dim); border: 1px solid rgba(240,192,64,0.2); color: var(--yellow); }
+    .alert-tip  { background: var(--green-dim);  border: 1px solid rgba(62,207,142,0.2); color: var(--green); }
+
+    code { font-family: var(--mono); background: var(--surface2); border: 1px solid var(--border); padding: 1px 6px; border-radius: 4px; font-size: 13px; color: var(--accent); }
+
+    /* ── Tag pills ── */
+    .pills { display: flex; flex-wrap: wrap; gap: 6px; margin: 0.5rem 0 1rem; }
+    .pill { font-family: var(--mono); font-size: 12px; padding: 3px 10px; border-radius: 100px; border: 1px solid var(--border2); color: var(--muted); background: var(--surface2); }
+
+    /* ── Status row ── */
+    .status-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin: 1rem 0; }
+    .status-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 12px 14px; }
+    .status-code { font-family: var(--mono); font-size: 18px; font-weight: 600; margin-bottom: 4px; }
+    .status-label { font-size: 12px; color: var(--muted); }
+
+    /* ── Steps ── */
+    .steps { counter-reset: step; }
+    .step { display: flex; gap: 1rem; margin-bottom: 1.5rem; }
+    .step-num {
+      counter-increment: step;
+      width: 28px; height: 28px;
+      flex-shrink: 0;
+      border-radius: 50%;
+      background: var(--accent-dim);
+      border: 1px solid rgba(94,158,255,0.3);
+      color: var(--accent);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 13px; font-weight: 600; font-family: var(--mono);
+    }
+    .step-num::before { content: counter(step); }
+    .step-body { flex: 1; padding-top: 2px; }
+    .step-body p:last-child { margin-bottom: 0; }
+
+    hr { border: none; border-top: 1px solid var(--border); margin: 2.5rem 0; }
+
+    @media (max-width: 768px) {
+      .sidebar { display: none; }
+      .main { padding: 2rem 1.5rem; }
+    }
+  </style>
+</head>
+<body>
+
+<div class="layout">
+
+  <!-- ── Sidebar ── -->
+  <nav class="sidebar">
+    <div class="logo">
+      <span class="logo-dot"></span>
+      PDF Engine Docs
+    </div>
+
+    <div class="nav-group">
+      <div class="nav-label">Overview</div>
+      <a href="#intro" class="nav-link">Introduction</a>
+      <a href="#auth" class="nav-link">Authentication</a>
+      <a href="#setup" class="nav-link">Local Setup</a>
+      <a href="#formats" class="nav-link">Paper Formats</a>
+    </div>
+
+    <div class="nav-group">
+      <div class="nav-label">Endpoints</div>
+      <a href="#health" class="nav-link"><span class="nav-method m-get">GET</span>/health</a>
+      <a href="#generate" class="nav-link"><span class="nav-method m-post">POST</span>/generate-pdf</a>
+      <a href="#preview" class="nav-link"><span class="nav-method m-post">POST</span>/preview</a>
+    </div>
+
+    <div class="nav-group">
+      <div class="nav-label">Guides</div>
+      <a href="#migration" class="nav-link">Migrating Apps</a>
+      <a href="#errors" class="nav-link">Error Handling</a>
+      <a href="#envvars" class="nav-link">Config Reference</a>
+    </div>
+  </nav>
+
+  <!-- ── Main Content ── -->
+  <main class="main">
+
+    <!-- Intro -->
+    <section id="intro">
+      <div style="margin-bottom:2rem">
+        <span class="badge badge-green" style="margin-bottom:12px">v2.0.0</span>
+        <h1>Empyreal PDF Engine</h1>
+        <p class="muted">Universal, high-fidelity PDF generation service for all Empyreal Works apps. Powered by Playwright + Chromium. Replaces the separate BizDocx and ResumeEngine PDF services.</p>
+      </div>
+
+      <div class="alert alert-tip">
+        <span class="alert-icon">✦</span>
+        <div>This engine is backwards-compatible with both the BizDocx engine (<code>html</code> body field, <code>paperSize</code>) and the ResumeEngine (<code>htmlContent</code>, <code>pageSize</code>). Both field names work on the same endpoint.</div>
+      </div>
+
+      <h3>Base URL</h3>
+      <div class="code-block">
+        <pre><span class="c-comment"># Local (this machine)</span>
+http://localhost:3001
+
+<span class="c-comment"># If exposed on your LAN or via reverse proxy</span>
+http://&lt;your-local-ip&gt;:3001</pre>
+      </div>
+    </section>
+
+    <!-- Auth -->
+    <section id="auth">
+      <h2>Authentication</h2>
+      <p>The engine uses a static API key passed in the request header. Set <code>API_KEY</code> in your <code>.env</code> file to enable it. If <code>API_KEY</code> is not set, all requests are accepted without auth (useful during local development).</p>
+
+      <div class="code-block">
+        <div class="code-header"><span>Header</span></div>
+        <pre><span class="c-key">X-Api-Key</span>: your_secret_key_here
+
+<span class="c-comment"># Bearer token format also accepted</span>
+<span class="c-key">Authorization</span>: Bearer your_secret_key_here</pre>
+      </div>
+
+      <div class="alert alert-warn">
+        <span class="alert-icon">⚠</span>
+        <div>Generate a strong key with: <code>node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"</code></div>
+      </div>
+    </section>
+
+    <!-- Setup -->
+    <section id="setup">
+      <h2>Local Setup</h2>
+
+      <div class="steps">
+        <div class="step">
+          <div class="step-num"></div>
+          <div class="step-body">
+            <h3 style="margin-top:0">Install dependencies</h3>
+            <div class="code-block">
+              <pre>npm install</pre>
+            </div>
+          </div>
+        </div>
+        <div class="step">
+          <div class="step-num"></div>
+          <div class="step-body">
+            <h3 style="margin-top:0">Install Chromium browser</h3>
+            <div class="code-block">
+              <pre>npm run install:browser
+<span class="c-comment"># or manually: npx playwright install chromium --with-deps</span></pre>
+            </div>
+          </div>
+        </div>
+        <div class="step">
+          <div class="step-num"></div>
+          <div class="step-body">
+            <h3 style="margin-top:0">Configure environment</h3>
+            <div class="code-block">
+              <pre>cp .env.example .env
+<span class="c-comment"># Edit .env with your API key and settings</span></pre>
+            </div>
+          </div>
+        </div>
+        <div class="step">
+          <div class="step-num"></div>
+          <div class="step-body">
+            <h3 style="margin-top:0">Start the server</h3>
+            <div class="code-block">
+              <pre>npm start             <span class="c-comment"># production</span>
+npm run dev           <span class="c-comment"># development (verbose + preview endpoint)</span></pre>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <h3>Keep it running with PM2</h3>
+      <div class="code-block">
+        <pre>npm install -g pm2
+pm2 start server.js --name pdf-engine
+pm2 save
+pm2 startup           <span class="c-comment"># auto-start on reboot</span></pre>
+      </div>
+    </section>
+
+    <!-- Formats -->
+    <section id="formats">
+      <h2>Paper Formats</h2>
+      <p>Pass any of these strings as <code>paperSize</code>:</p>
+      <div class="pills">
+        <span class="pill">a4</span>
+        <span class="pill">a3</span>
+        <span class="pill">a5</span>
+        <span class="pill">letter</span>
+        <span class="pill">legal</span>
+        <span class="pill">executive</span>
+        <span class="pill">tabloid</span>
+        <span class="pill">continuous</span>
+      </div>
+      <p><code>continuous</code> auto-measures the page content height and outputs a single-page PDF — useful for invoices, receipts, and preview renders that shouldn't be cut across pages.</p>
+    </section>
+
+    <hr>
+
+    <!-- GET /health -->
+    <section id="health">
+      <h2>GET /health</h2>
+      <p class="muted">Public health check endpoint. No authentication required. Use this to verify the service is up and the browser is ready.</p>
+
+      <div class="endpoint">
+        <div class="endpoint-header">
+          <span class="method method-get">GET</span>
+          <span class="path">/health</span>
+          <span class="badge badge-green" style="margin-left:auto">No Auth</span>
+        </div>
+      </div>
+
+      <h3>Response</h3>
+      <div class="code-block">
+        <div class="code-header"><span>200 OK — application/json</span></div>
+        <pre>{
+  <span class="c-key">"status"</span>:      <span class="c-str">"ok"</span>,
+  <span class="c-key">"service"</span>:     <span class="c-str">"Empyreal PDF Engine"</span>,
+  <span class="c-key">"version"</span>:     <span class="c-str">"2.0.0"</span>,
+  <span class="c-key">"timestamp"</span>:   <span class="c-str">"2025-01-01T12:00:00.000Z"</span>,
+  <span class="c-key">"browserReady"</span>: <span class="c-bool">true</span>,
+  <span class="c-key">"authEnabled"</span>:  <span class="c-bool">true</span>
+}</pre>
+      </div>
+    </section>
+
+    <!-- POST /generate-pdf -->
+    <section id="generate">
+      <h2>POST /generate-pdf</h2>
+      <p class="muted">The primary PDF generation endpoint. Accepts HTML content and returns a binary PDF file.</p>
+
+      <div class="endpoint">
+        <div class="endpoint-header">
+          <span class="method method-post">POST</span>
+          <span class="path">/generate-pdf</span>
+          <span class="badge badge-yellow" style="margin-left:auto">Auth Required</span>
+        </div>
+      </div>
+
+      <h3>Request Body — application/json</h3>
+      <table class="param-table">
+        <thead>
+          <tr>
+            <th>Field</th>
+            <th>Type</th>
+            <th>Required</th>
+            <th>Default</th>
+            <th>Description</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td class="param-name">htmlContent</td>
+            <td class="param-type">string</td>
+            <td class="param-req req">required*</td>
+            <td>—</td>
+            <td>HTML string to render. Also accepts <code>html</code> (legacy alias).</td>
+          </tr>
+          <tr>
+            <td class="param-name">paperSize</td>
+            <td class="param-type">string</td>
+            <td class="param-req opt">optional</td>
+            <td class="param-default">"a4"</td>
+            <td>Paper format. See <a href="#formats" style="color:var(--accent)">supported formats</a>. Also accepts <code>pageSize</code>.</td>
+          </tr>
+          <tr>
+            <td class="param-name">orientation</td>
+            <td class="param-type">string</td>
+            <td class="param-req opt">optional</td>
+            <td class="param-default">"portrait"</td>
+            <td><code>"portrait"</code> or <code>"landscape"</code>.</td>
+          </tr>
+          <tr>
+            <td class="param-name">margins</td>
+            <td class="param-type">object</td>
+            <td class="param-req opt">optional</td>
+            <td class="param-default">all "0"</td>
+            <td>CSS margin values: <code>{ top, right, bottom, left }</code>. Example: <code>{ "top": "20mm" }</code>.</td>
+          </tr>
+          <tr>
+            <td class="param-name">filename</td>
+            <td class="param-type">string</td>
+            <td class="param-req opt">optional</td>
+            <td class="param-default">"document.pdf"</td>
+            <td>Sets the <code>Content-Disposition</code> filename for the download.</td>
+          </tr>
+          <tr>
+            <td class="param-name">deviceScaleFactor</td>
+            <td class="param-type">number</td>
+            <td class="param-req opt">optional</td>
+            <td class="param-default">2</td>
+            <td>Rendering DPI multiplier. Use <code>1</code> for lower-res drafts, <code>2</code> for production.</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <h3>Example Request</h3>
+      <div class="code-block">
+        <div class="code-header"><span>JavaScript / fetch</span></div>
+        <pre><span class="c-method">const</span> response = <span class="c-method">await</span> fetch(<span class="c-str">'http://localhost:3001/generate-pdf'</span>, {
+  <span class="c-key">method</span>:  <span class="c-str">'POST'</span>,
+  <span class="c-key">headers</span>: {
+    <span class="c-str">'Content-Type'</span>: <span class="c-str">'application/json'</span>,
+    <span class="c-str">'X-Api-Key'</span>:     <span class="c-str">'your_secret_key_here'</span>,
+  },
+  <span class="c-key">body</span>: JSON.stringify({
+    <span class="c-key">htmlContent</span>: <span class="c-str">'&lt;div style="font-family:sans-serif;padding:40px"&gt;&lt;h1&gt;Invoice #001&lt;/h1&gt;&lt;/div&gt;'</span>,
+    <span class="c-key">paperSize</span>:   <span class="c-str">'a4'</span>,
+    <span class="c-key">filename</span>:    <span class="c-str">'invoice-001.pdf'</span>,
+  }),
+});
+
+<span class="c-method">const</span> blob = <span class="c-method">await</span> response.blob();
+<span class="c-comment">// Save or trigger browser download...</span></pre>
+      </div>
+
+      <h3>Successful Response</h3>
+      <div class="code-block">
+        <div class="code-header"><span>200 OK — application/pdf</span></div>
+        <pre><span class="c-comment">Headers:</span>
+Content-Type:        application/pdf
+Content-Disposition: attachment; filename="invoice-001.pdf"
+Content-Length:      &lt;bytes&gt;
+X-Generation-Ms:     &lt;milliseconds&gt;
+
+<span class="c-comment">Body: raw PDF binary</span></pre>
+      </div>
+
+      <h3>Continuous Mode Example</h3>
+      <div class="code-block">
+        <div class="code-header"><span>BizDocx — continuous receipt</span></div>
+        <pre>{
+  <span class="c-key">"html"</span>:      <span class="c-str">"&lt;!-- your receipt HTML --&gt;"</span>,
+  <span class="c-key">"paperSize"</span>: <span class="c-str">"continuous"</span>,
+  <span class="c-key">"filename"</span>: <span class="c-str">"receipt.pdf"</span>
+}</pre>
+      </div>
+    </section>
+
+    <!-- POST /preview -->
+    <section id="preview">
+      <h2>POST /preview</h2>
+      <p class="muted">Returns the raw HTML content in the browser for visual debugging. Only available when <code>NODE_ENV=development</code>.</p>
+
+      <div class="endpoint">
+        <div class="endpoint-header">
+          <span class="method method-post">POST</span>
+          <span class="path">/preview</span>
+          <span class="badge badge-purple" style="margin-left:auto">Dev Only</span>
+        </div>
+      </div>
+
+      <h3>Request Body</h3>
+      <div class="code-block">
+        <pre>{ <span class="c-key">"htmlContent"</span>: <span class="c-str">"&lt;!-- your HTML --&gt;"</span> }</pre>
+      </div>
+      <p>Returns <code>text/html</code> directly in the browser — useful for checking layout before committing to PDF generation.</p>
+    </section>
+
+    <hr>
+
+    <!-- Migration -->
+    <section id="migration">
+      <h2>Migrating Your Apps</h2>
+
+      <h3>BizDocx (currently on Cloud Run)</h3>
+      <p>Your existing code requires zero changes. The old field names <code>html</code> and <code>paperSize</code> are fully supported. Just update the base URL and add the API key header:</p>
+      <div class="code-block">
+        <div class="code-header"><span>Before → After</span></div>
+        <pre><span class="c-comment">// Before</span>
+<span class="c-url">https://pdf-engine-776742749745.us-central1.run.app/generate-pdf</span>
+
+<span class="c-comment">// After — add the header, same body shape works</span>
+<span class="c-url">http://localhost:3001/generate-pdf</span>
+headers: { <span class="c-str">'X-Api-Key'</span>: process.env.PDF_ENGINE_KEY }</pre>
+      </div>
+
+      <h3>ResumeEngine (RmWatermarks / future apps)</h3>
+      <p>Already uses <code>htmlContent</code> and <code>pageSize</code> — both are accepted. Update the URL and add the key:</p>
+      <div class="code-block">
+        <pre><span class="c-comment">// In your Next.js API route or server action</span>
+<span class="c-method">const</span> PDF_ENGINE = process.env.PDF_ENGINE_URL; <span class="c-comment">// http://localhost:3001</span>
+<span class="c-method">const</span> PDF_KEY    = process.env.PDF_ENGINE_KEY;
+
+<span class="c-method">const</span> res = <span class="c-method">await</span> fetch(<span class="c-str">`${PDF_ENGINE}/generate-pdf`</span>, {
+  <span class="c-key">method</span>:  <span class="c-str">'POST'</span>,
+  <span class="c-key">headers</span>: { <span class="c-str">'Content-Type'</span>: <span class="c-str">'application/json'</span>, <span class="c-str">'X-Api-Key'</span>: PDF_KEY },
+  <span class="c-key">body</span>:    JSON.stringify({ htmlContent, pageSize, filename }),
+});</pre>
+      </div>
+
+      <div class="alert alert-info">
+        <span class="alert-icon">ℹ</span>
+        <div>Store <code>PDF_ENGINE_URL</code> and <code>PDF_ENGINE_KEY</code> in each app's <code>.env.local</code> so you can switch the target engine URL without touching code.</div>
+      </div>
+    </section>
+
+    <!-- Errors -->
+    <section id="errors">
+      <h2>Error Handling</h2>
+
+      <div class="status-grid">
+        <div class="status-card">
+          <div class="status-code" style="color:var(--green)">200</div>
+          <div class="status-label">PDF returned</div>
+        </div>
+        <div class="status-card">
+          <div class="status-code" style="color:var(--yellow)">400</div>
+          <div class="status-label">Bad request / validation</div>
+        </div>
+        <div class="status-card">
+          <div class="status-code" style="color:var(--red)">401</div>
+          <div class="status-label">Missing / wrong API key</div>
+        </div>
+        <div class="status-card">
+          <div class="status-code" style="color:var(--muted)">403</div>
+          <div class="status-label">Preview in production</div>
+        </div>
+        <div class="status-card">
+          <div class="status-code" style="color:var(--muted)">404</div>
+          <div class="status-label">Route not found</div>
+        </div>
+        <div class="status-card">
+          <div class="status-code" style="color:var(--purple)">429</div>
+          <div class="status-label">Rate limit exceeded</div>
+        </div>
+        <div class="status-card">
+          <div class="status-code" style="color:var(--red)">500</div>
+          <div class="status-label">Playwright / render error</div>
+        </div>
+      </div>
+
+      <h3>Error Response Shape</h3>
+      <div class="code-block">
+        <pre>{
+  <span class="c-key">"error"</span>:   <span class="c-str">"Human-readable message"</span>,
+  <span class="c-key">"details"</span>: <span class="c-str">"Stack trace (development mode only)"</span>
+}</pre>
+      </div>
+    </section>
+
+    <!-- Env vars -->
+    <section id="envvars">
+      <h2>Config Reference</h2>
+
+      <table class="param-table">
+        <thead>
+          <tr><th>Variable</th><th>Default</th><th>Description</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td class="param-name">PORT</td>
+            <td class="param-default">3001</td>
+            <td>Port the engine listens on.</td>
+          </tr>
+          <tr>
+            <td class="param-name">API_KEY</td>
+            <td class="param-default">—</td>
+            <td>Secret key for authentication. Leave unset to disable auth (local dev).</td>
+          </tr>
+          <tr>
+            <td class="param-name">ALLOWED_ORIGINS</td>
+            <td class="param-default">*</td>
+            <td>Comma-separated CORS origins. E.g. <code>https://bizdocx.empyrealworks.com</code>.</td>
+          </tr>
+          <tr>
+            <td class="param-name">RATE_LIMIT_MAX</td>
+            <td class="param-default">200</td>
+            <td>Max requests per IP per 15-minute window.</td>
+          </tr>
+          <tr>
+            <td class="param-name">LOG_LEVEL</td>
+            <td class="param-default">info</td>
+            <td><code>error</code> · <code>warn</code> · <code>info</code> · <code>debug</code></td>
+          </tr>
+          <tr>
+            <td class="param-name">NODE_ENV</td>
+            <td class="param-default">production</td>
+            <td>Set to <code>development</code> to enable <code>/preview</code> and verbose error details.</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <div style="margin-top:3rem;padding-top:1.5rem;border-top:1px solid var(--border)">
+        <p class="muted" style="font-size:13px">Empyreal Works · PDF Engine v2.0.0 · Built with Playwright + Express</p>
+      </div>
+    </section>
+
+  </main>
+</div>
+
+</body>
+</html>

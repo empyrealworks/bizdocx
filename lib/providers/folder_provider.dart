@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../models/document_asset.dart';
 import '../models/document_folder.dart';
 import '../services/firebase_service.dart';
+import 'document_generation_provider.dart';
 
 enum DocumentSortCriteria {
   date,
@@ -14,12 +15,16 @@ class FolderState {
   final DocumentSortCriteria sortCriteria;
   final bool isSelectionMode;
   final Set<String> selectedDocumentIds;
+  final bool isLoading;
+  final GenerationPhase phase;
 
   FolderState({
     required this.folders,
     this.sortCriteria = DocumentSortCriteria.type,
     this.isSelectionMode = false,
     this.selectedDocumentIds = const {},
+    this.isLoading = false,
+    this.phase = GenerationPhase.idle,
   });
 
   FolderState copyWith({
@@ -27,12 +32,16 @@ class FolderState {
     DocumentSortCriteria? sortCriteria,
     bool? isSelectionMode,
     Set<String>? selectedDocumentIds,
+    bool? isLoading,
+    GenerationPhase? phase,
   }) {
     return FolderState(
       folders: folders ?? this.folders,
       sortCriteria: sortCriteria ?? this.sortCriteria,
       isSelectionMode: isSelectionMode ?? this.isSelectionMode,
       selectedDocumentIds: selectedDocumentIds ?? this.selectedDocumentIds,
+      isLoading: isLoading ?? this.isLoading,
+      phase: phase ?? this.phase,
     );
   }
 }
@@ -84,24 +93,39 @@ class FolderNotifier extends Notifier<FolderState> {
   }
 
   Future<void> deleteFolder(DocumentFolder folder) async {
-    await FirebaseService.instance.deleteFolder(folder);
+    state = state.copyWith(isLoading: true, phase: GenerationPhase.deleting);
+    try {
+      await FirebaseService.instance.deleteFolder(folder);
+    } finally {
+      state = state.copyWith(isLoading: false, phase: GenerationPhase.idle);
+    }
   }
 
   Future<void> moveSelectedToFolder(String? folderId) async {
     if (state.selectedDocumentIds.isEmpty) return;
-    await FirebaseService.instance.batchMoveDocuments(
-      portfolioId: arg,
-      documentIds: state.selectedDocumentIds.toList(),
-      targetFolderId: folderId,
-    );
-    clearSelection();
+    state = state.copyWith(isLoading: true, phase: GenerationPhase.saving);
+    try {
+      await FirebaseService.instance.batchMoveDocuments(
+        portfolioId: arg,
+        documentIds: state.selectedDocumentIds.toList(),
+        targetFolderId: folderId,
+      );
+    } finally {
+      state = state.copyWith(isLoading: false, phase: GenerationPhase.idle);
+      clearSelection();
+    }
   }
 
   Future<void> deleteSelectedDocuments(List<DocumentAsset> allAssets) async {
     if (state.selectedDocumentIds.isEmpty) return;
-    final toDelete = allAssets.where((a) => state.selectedDocumentIds.contains(a.id)).toList();
-    await FirebaseService.instance.batchDeleteDocuments(toDelete);
-    clearSelection();
+    state = state.copyWith(isLoading: true, phase: GenerationPhase.deleting);
+    try {
+      final toDelete = allAssets.where((a) => state.selectedDocumentIds.contains(a.id)).toList();
+      await FirebaseService.instance.batchDeleteDocuments(toDelete);
+    } finally {
+      state = state.copyWith(isLoading: false, phase: GenerationPhase.idle);
+      clearSelection();
+    }
   }
 }
 

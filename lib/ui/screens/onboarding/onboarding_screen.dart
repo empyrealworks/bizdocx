@@ -14,6 +14,7 @@ import 'pages/assets_slide.dart';
 import 'pages/refinement_slide.dart';
 import 'pages/smart_fields_slide.dart';
 import 'pages/get_started_slide.dart';
+import '../../../services/error_reporter.dart';
 
 class OnboardingScreen extends ConsumerStatefulWidget {
   const OnboardingScreen({super.key});
@@ -68,8 +69,8 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen>
         // Go to /auth explicitly to avoid flashing the protected / route
         context.go('/auth');
       }
-    } catch (e) {
-      debugPrint('Onboarding completion error: $e');
+    } catch (e, st) {
+      await ErrorReporter.record(e, st, reason: 'Onboarding completion');
       if (mounted) context.go('/auth');
     }
   }

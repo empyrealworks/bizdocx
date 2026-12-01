@@ -7,6 +7,7 @@ import '../../core/extensions/context_extensions.dart';
 import '../../core/utils/smart_field_utility.dart';
 import '../../models/document_asset.dart';
 import '../../services/firebase_service.dart';
+import '../../core/utils/ui_utils.dart';
 
 class SignatureSheet extends ConsumerStatefulWidget {
   const SignatureSheet({super.key, required this.asset});
@@ -72,11 +73,9 @@ class _SignatureSheetState extends ConsumerState<SignatureSheet> {
           SnackBar(content: Text(context.l10n.documentSigned)),
         );
       }
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(context.l10n.errorSigning(e.toString()))),
-        );
+    } catch (e, st) {
+        if (mounted) {
+          UiUtils.showSmartErrorSnackBar(context, e, stackTrace: st);
       }
     } finally {
       if (mounted) setState(() => _isSaving = false);

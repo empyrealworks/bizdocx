@@ -470,6 +470,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get phaseSavingVersionSub => 'Archiving this version in your history.';
 
   @override
+  String get phaseDeleting => 'Deleting Document';
+
+  @override
+  String get phaseDeletingSub =>
+      'Removing document from cloud and local storage.';
+
+  @override
   String get success => 'Success';
 
   @override
@@ -778,6 +785,48 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get dismiss => 'Dismiss';
+
+  @override
+  String get errorNetworkTitle => 'Connection Issue';
+
+  @override
+  String get errorNetworkMessage =>
+      'It looks like there\'s a problem with your internet connection. Please check your signal and try again.';
+
+  @override
+  String get errorQuotaTitle => 'Plan Limit Reached';
+
+  @override
+  String get errorQuotaMessage =>
+      'You\'ve reached a limit on your current plan. Upgrade or top up to keep building your business hub.';
+
+  @override
+  String get errorAiTitle => 'AI Couldn\'t Finish';
+
+  @override
+  String get errorAiMessage =>
+      'The AI couldn\'t complete this request. Our team has been notified. Please try again in a few moments.';
+
+  @override
+  String get errorPdfTitle => 'PDF Conversion Issue';
+
+  @override
+  String get errorPdfMessage =>
+      'We couldn\'t turn your design into a PDF just now. Our team has been notified. Please try again in a few moments.';
+
+  @override
+  String get errorGenericTitle => 'Unexpected Hiccup';
+
+  @override
+  String get errorGenericMessage =>
+      'Something went wrong on our end. Don\'t worry, your work is safe. Our team has been notified. Please try again in a few moments.';
+
+  @override
+  String get errorAuthTitle => 'Account Issue';
+
+  @override
+  String get errorAuthMessage =>
+      'We couldn\'t verify your account. Please sign out and sign back in to continue.';
 
   @override
   String get newDocumentDetails => 'New Document Details';

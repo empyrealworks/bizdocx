@@ -2,11 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../core/constants/app_colors.dart';
 import '../../core/extensions/context_extensions.dart';
 import '../../core/utils/ui_utils.dart';
 import '../../providers/portfolio_provider.dart';
 import '../widgets/app_button.dart';
+import '../../core/utils/app_exceptions.dart';
 
 class CreatePortfolioSheet extends ConsumerStatefulWidget {
   const CreatePortfolioSheet({super.key});
@@ -75,17 +75,10 @@ class _CreatePortfolioSheetState
       );
 
       if (mounted) Navigator.pop(context);
-    } catch (e) {
-      if (mounted) {
-        final errorStr = e.toString();
-        if (errorStr.contains('limit reached')) {
-          _showUpgradePrompt(errorStr.replaceAll('Exception: ', ''));
-        } else {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(errorStr), backgroundColor: AppColors.error),
-          );
-        }
-      }
+    } on PlanLimitException catch (e) {
+      if (mounted) _showUpgradePrompt(e.message);
+    } catch (e, st) {
+      if (mounted) UiUtils.showSmartErrorSnackBar(context, e, stackTrace: st);
     }
   }
 

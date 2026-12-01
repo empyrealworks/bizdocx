@@ -13,6 +13,7 @@ import '../../services/local_cache_service.dart';
 import '../../services/auth_security_service.dart';
 import '../../l10n/app_localizations.dart';
 import '../widgets/confirm_dialog.dart';
+import '../../core/utils/ui_utils.dart';
 
 class SettingsScreen extends ConsumerStatefulWidget {
   const SettingsScreen({super.key});
@@ -290,12 +291,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         onConfirm: () async {
           try {
             await FirebaseService.instance.deleteUserAccount();
-          } catch (e) {
+          } catch (e, st) {
             if (context.mounted) {
-              ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-                content: Text(context.l10n.deletionFailed(e.toString())),
-                backgroundColor: AppColors.error,
-              ));
+              UiUtils.showSmartErrorSnackBar(context, e, stackTrace: st);
             }
           }
         },

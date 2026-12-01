@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 class SmartField {
   final String key;
   final String value;
@@ -20,10 +22,10 @@ class SmartFieldUtility {
 
     for (final match in matches) {
       final key = match.group(1)!;
-      final value = match.group(2)!;
+      final rawValue = match.group(2)!;
       
       if (!seenKeys.contains(key)) {
-        fields.add(SmartField(key: key, value: value));
+        fields.add(SmartField(key: key, value: _unescape(rawValue)));
         seenKeys.add(key);
       }
     }
@@ -34,7 +36,6 @@ class SmartFieldUtility {
   static String update(String html, Map<String, String> updates) {
     var result = html;
     
-    // We iterate over the updates to replace values in the HTML
     updates.forEach((key, newValue) {
       final keyRegex = RegExp(
         r'(<span[^>]*data-smart-field="' + key + r'"[^>]*>)(.*?)(</span>)',
@@ -43,7 +44,7 @@ class SmartFieldUtility {
       );
       
       result = result.replaceAllMapped(keyRegex, (match) {
-        return '${match.group(1)}$newValue${match.group(3)}';
+        return '${match.group(1)}${_escape(newValue)}${match.group(3)}';
       });
     });
 
@@ -51,6 +52,7 @@ class SmartFieldUtility {
   }
 
   /// Injects the signature HTML into the placeholder.
+  /// Note: Signature is actual HTML (SVG/Image), so it is NOT escaped.
   static String injectSignature(String html, String signatureHtml) {
     final keyRegex = RegExp(
       r'(<span[^>]*data-smart-field="signature"[^>]*>)(.*?)(</span>)',
@@ -61,5 +63,23 @@ class SmartFieldUtility {
     return html.replaceFirstMapped(keyRegex, (match) {
       return signatureHtml;
     });
+  }
+
+  // ── Sanitization Helpers ──────────────────────────────────────────────────
+
+  static String _escape(String value) {
+    const escaper = HtmlEscape(HtmlEscapeMode.element);
+    return escaper.convert(value).replaceAll('\n', '<br>');
+  }
+
+  static String _unescape(String value) {
+    return value
+        .replaceAll('&lt;', '<')
+        .replaceAll('&gt;', '>')
+        .replaceAll('&amp;', '&')
+        .replaceAll('&quot;', '"')
+        .replaceAll('&#39;', "'")
+        .replaceAll('<br>', '\n')
+        .replaceAll('<br/>', '\n');
   }
 }

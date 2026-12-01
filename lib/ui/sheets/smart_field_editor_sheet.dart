@@ -5,6 +5,7 @@ import '../../core/extensions/context_extensions.dart';
 import '../../core/utils/smart_field_utility.dart';
 import '../../models/document_asset.dart';
 import '../../services/firebase_service.dart';
+import '../../core/utils/ui_utils.dart';
 
 class SmartFieldEditorSheet extends ConsumerStatefulWidget {
   const SmartFieldEditorSheet({super.key, required this.asset, this.isDuplicating = false});
@@ -75,11 +76,9 @@ class _SmartFieldEditorSheetState extends ConsumerState<SmartFieldEditorSheet> {
           SnackBar(content: Text(widget.isDuplicating ? context.l10n.newDocumentCreated : context.l10n.documentUpdated)),
         );
       }
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(context.l10n.errorSaving(e.toString()))),
-        );
+    } catch (e, st) {
+        if (mounted) {
+          UiUtils.showSmartErrorSnackBar(context, e, stackTrace: st);
       }
     } finally {
       if (mounted) setState(() => _isSaving = false);
@@ -120,6 +119,11 @@ class _SmartFieldEditorSheetState extends ConsumerState<SmartFieldEditorSheet> {
               context.l10n.smartFieldsHelp,
               style: Theme.of(context).textTheme.bodyMedium,
             ),
+            const SizedBox(height: 4),
+            Text(
+              "Note: All formatting tags (like <b>) will be treated as plain text for security.",
+              style: Theme.of(context).textTheme.labelSmall?.copyWith(color: c.textMuted, fontStyle: FontStyle.italic),
+            ),
             const SizedBox(height: 24),
             
             if (_fields.isEmpty)
@@ -139,9 +143,12 @@ class _SmartFieldEditorSheetState extends ConsumerState<SmartFieldEditorSheet> {
                     final field = _fields[index];
                     return TextField(
                       controller: _controllers[field.key],
+                      maxLines: null,
+                      keyboardType: TextInputType.multiline,
                       decoration: InputDecoration(
                         labelText: _formatKey(field.key),
                         hintText: context.l10n.enterField(field.key),
+                        alignLabelWithHint: true,
                       ),
                     );
                   },

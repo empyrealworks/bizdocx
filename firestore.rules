@@ -8,26 +8,94 @@ service cloud.firestore {
       return request.auth != null;
     }
 
-    // Helper: Is the user anonymous?
-    function isAnonymous() {
-      return isSignedIn() && request.auth.token.firebase.sign_in_provider == 'anonymous';
-    }
-
     // Helper: Does the requested path match the authenticated user's ID?
     function isOwner(userId) {
       return isSignedIn() && request.auth.uid == userId;
     }
 
-    // Match the user root and all sub-collections (portfolios, documents, context)
-    match /users/{userId}/{document=**} {
-      allow read, write: if isOwner(userId);
+    // --- Validation Helpers ---
+
+    function isValidString(val, min, max) {
+      return val is string && val.size() >= min && val.size() <= max;
     }
 
-    // Specific validation for Portfolios (Optional but recommended)
-    match /users/{userId}/portfolios/{portfolioId} {
+    function isValidTimestamp(val) {
+      return val is timestamp;
+    }
+
+    // -------------------------
+
+    // User Profile
+    match /users/{userId} {
+      allow read: if isOwner(userId);
       allow create: if isOwner(userId)
-        && request.resource.data.name is string
-        && request.resource.data.name.size() > 0;
+        && isValidString(request.resource.data.email, 3, 255)
+        && (request.resource.data.displayName == null || isValidString(request.resource.data.displayName, 0, 100))
+        && request.resource.data.tier in ['free', 'solopreneur', 'agency']
+        && request.resource.data.createdAt == request.time;
+
+      allow update: if isOwner(userId)
+        && (request.resource.data.tier == resource.data.tier || request.auth.token.admin == true) // Only admin or internal logic should change tier
+        && request.resource.data.email == resource.data.email
+        && request.resource.data.createdAt == resource.data.createdAt;
+    }
+
+    // Portfolios
+    match /users/{userId}/portfolios/{portfolioId} {
+      allow read: if isOwner(userId);
+      allow create: if isOwner(userId)
+        && isValidString(request.resource.data.name, 1, 100)
+        && request.resource.data.userId == userId
+        && request.resource.data.createdAt == request.time;
+      allow update: if isOwner(userId)
+        && isValidString(request.resource.data.name, 1, 100)
+        && request.resource.data.userId == userId;
+      allow delete: if isOwner(userId);
+    }
+
+    // Documents
+    match /users/{userId}/portfolios/{portfolioId}/documents/{docId} {
+      allow read: if isOwner(userId);
+      allow create: if isOwner(userId)
+        && isValidString(request.resource.data.title, 1, 200)
+        && request.resource.data.portfolioId == portfolioId
+        && request.resource.data.userId == userId
+        && request.resource.data.createdAt == request.time;
+      allow update: if isOwner(userId)
+        && request.resource.data.portfolioId == portfolioId
+        && request.resource.data.userId == userId;
+      allow delete: if isOwner(userId);
+    }
+
+    // Folders
+    match /users/{userId}/portfolios/{portfolioId}/folders/{folderId} {
+      allow read: if isOwner(userId);
+      allow create: if isOwner(userId)
+        && isValidString(request.resource.data.name, 1, 50)
+        && request.resource.data.portfolioId == portfolioId
+        && request.resource.data.createdAt == request.time;
+      allow update: if isOwner(userId)
+        && isValidString(request.resource.data.name, 1, 50);
+      allow delete: if isOwner(userId);
+    }
+
+    // Document Versions
+    match /users/{userId}/portfolios/{portfolioId}/documents/{docId}/versions/{versionId} {
+      allow read: if isOwner(userId);
+      allow create: if isOwner(userId)
+        && request.resource.data.documentId == docId
+        && request.resource.data.portfolioId == portfolioId
+        && request.resource.data.userId == userId
+        && request.resource.data.createdAt == request.time;
+      allow update, delete: if false; // Versions are immutable snapshots
+    }
+
+    // User Context (Profile per portfolio)
+    match /users/{userId}/portfolios/{portfolioId}/context/profile {
+      allow read: if isOwner(userId);
+      allow write: if isOwner(userId)
+        && request.resource.data.userId == userId
+        && request.resource.data.portfolioId == portfolioId;
     }
   }
 }

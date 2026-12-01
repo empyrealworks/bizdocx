@@ -2,7 +2,6 @@ import 'dart:io';
 import 'package:bizdocx/services/prefs_service.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/foundation.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:uuid/uuid.dart';
@@ -15,13 +14,15 @@ import '../models/document_version.dart';
 import '../models/user_context.dart';
 import '../models/user_profile.dart';
 import 'auth_security_service.dart';
+import 'empyreal_api.dart';
+import '../core/utils/app_exceptions.dart';
 
 class FirebaseService {
   FirebaseService._();
   static final FirebaseService instance = FirebaseService._();
 
   final _db = FirebaseFirestore.instance;
-  final _storage = FirebaseStorage.instance;
+  final _api = EmpyrealApi.instance;
   final _auth = FirebaseAuth.instance;
   final _uuid = const Uuid();
 
@@ -146,15 +147,17 @@ class FirebaseService {
 
   // ── Usage Tracking & Credits ─────────────────────────────────────────────
   
-  Future<void> trackUsage({
+  /// Deducts the credits for one generation and returns what was taken, so
+  /// it can be given back with [refundUsage] if the user gets nothing.
+  Future<UsageCharge> trackUsage({
     required AssetPipeline pipeline,
     DocumentType? type,
     DocumentAsset? existingAsset,
     bool isFinalImage = false,
   }) async {
     final docRef = _db.doc(FirestorePaths.user(currentUid));
-    
-    await _db.runTransaction((tx) async {
+
+    return _db.runTransaction<UsageCharge>((tx) async {
       final snap = await tx.get(docRef);
       if (!snap.exists) throw Exception('User profile not found.');
       
@@ -162,7 +165,7 @@ class FirebaseService {
       final now = DateTime.now();
 
       int cost = 0;
-      if (pipeline == AssetPipeline.structural) {
+      if (pipeline == AssetPipeline.structural || pipeline == AssetPipeline.pdf) {
         if (existingAsset == null) {
           cost = CreditCosts.getDocCost(type ?? DocumentType.other);
         } else {
@@ -177,19 +180,16 @@ class FirebaseService {
       }
 
       if (profile.totalCredits < cost) {
-        throw Exception('Insufficient credits. Need $cost, have ${profile.totalCredits}. Please top up.');
+        throw PlanLimitException('Insufficient credits. Need $cost, have ${profile.totalCredits}. Please top up.');
       }
 
       int subBalance = profile.subscriptionCredits;
       int topBalance = profile.topUpCredits;
 
-      if (subBalance >= cost) {
-        subBalance -= cost;
-      } else {
-        int remainder = cost - subBalance;
-        subBalance = 0;
-        topBalance -= remainder;
-      }
+      final fromSubscription = subBalance >= cost ? cost : subBalance;
+      final fromTopUp = cost - fromSubscription;
+      subBalance -= fromSubscription;
+      topBalance -= fromTopUp;
 
       profile = profile.copyWith(
         subscriptionCredits: subBalance,
@@ -199,11 +199,36 @@ class FirebaseService {
       
       tx.update(docRef, profile.toFirestore());
       
+      String? revisedAssetPath;
       if (existingAsset != null && pipeline == AssetPipeline.structural) {
          final assetRef = _db.doc(FirestorePaths.document(currentUid, existingAsset.portfolioId, existingAsset.id));
          tx.update(assetRef, {'revisionCount': existingAsset.revisionCount + 1});
+         revisedAssetPath = assetRef.path;
       }
+      return UsageCharge(
+        fromSubscription: fromSubscription,
+        fromTopUp: fromTopUp,
+        revisedAssetPath: revisedAssetPath,
+      );
     });
+  }
+
+  /// Gives back a [trackUsage] charge when the generation failed or was
+  /// cancelled, to the same credit buckets it came from.
+  Future<void> refundUsage(UsageCharge charge) async {
+    if (charge.total == 0 && charge.revisedAssetPath == null) return;
+    final batch = _db.batch();
+    if (charge.total > 0) {
+      batch.update(_db.doc(FirestorePaths.user(currentUid)), {
+        'subscriptionCredits': FieldValue.increment(charge.fromSubscription),
+        'topUpCredits': FieldValue.increment(charge.fromTopUp),
+        'updatedAt': Timestamp.now(),
+      });
+    }
+    if (charge.revisedAssetPath != null) {
+      batch.update(_db.doc(charge.revisedAssetPath!), {'revisionCount': FieldValue.increment(-1)});
+    }
+    await batch.commit();
   }
 
   Future<void> processSubscriptionChange({
@@ -308,28 +333,35 @@ class FirebaseService {
     final user = _auth.currentUser;
     if (user == null) return;
 
-    final batch = _db.batch();
+    // Everything the user owns, including folders and version history
+    // (subcollections are not removed with their parent document).
+    final refs = <DocumentReference>[];
     final portfolios = await _db.collection(FirestorePaths.portfoliosCol(uid)).get();
     for (final p in portfolios.docs) {
       final docs = await _db.collection(FirestorePaths.documentsCol(uid, p.id)).get();
       for (final d in docs.docs) {
-        batch.delete(d.reference);
+        final versions = await _db.collection(FirestorePaths.versionsCol(uid, p.id, d.id)).get();
+        refs.addAll(versions.docs.map((v) => v.reference));
+        refs.add(d.reference);
       }
-      batch.delete(p.reference);
-      batch.delete(_db.doc(FirestorePaths.userContextDoc(uid, p.id)));
+      final folders = await _db.collection(FirestorePaths.foldersCol(uid, p.id)).get();
+      refs.addAll(folders.docs.map((f) => f.reference));
+      refs.add(_db.doc(FirestorePaths.userContextDoc(uid, p.id)));
+      refs.add(p.reference);
     }
-    batch.delete(_db.doc(FirestorePaths.user(uid)));
-    await batch.commit();
+    refs.add(_db.doc(FirestorePaths.user(uid)));
+
+    // Firestore batches are capped at 500 writes.
+    for (var i = 0; i < refs.length; i += 450) {
+      final batch = _db.batch();
+      for (final ref in refs.skip(i).take(450)) {
+        batch.delete(ref);
+      }
+      await batch.commit();
+    }
 
     try {
-      final userRef = _storage.ref('users/$uid');
-      final list = await userRef.listAll();
-      for (final prefix in list.prefixes) {
-        final folderList = await prefix.listAll();
-        for (final item in folderList.items) {
-          await item.delete();
-        }
-      }
+      await _api.deleteAllMyFiles();
     } catch (e) {
       debugPrint('[FirebaseService] Storage deletion warning: $e');
     }
@@ -364,7 +396,7 @@ class FirebaseService {
     final limits = TierLimits.get(profile.tier);
     final countSnap = await _db.collection(FirestorePaths.portfoliosCol(uid)).count().get();
     if ((countSnap.count ?? 0) >= limits.maxWorkspaces) {
-      throw Exception('Workspace limit reached for your tier (${profile.tier.name.toUpperCase()}). Please upgrade to add more.');
+      throw PlanLimitException('Workspace limit reached for your tier (${profile.tier.name.toUpperCase()}). Please upgrade to add more.');
     }
 
     final id = _uuid.v4();
@@ -516,7 +548,7 @@ class FirebaseService {
         .doc(FirestorePaths.document(uid, asset.portfolioId, asset.id))
         .delete();
     if (asset.isGraphical && asset.storageUrl != null) {
-      try { await _storage.refFromURL(asset.storageUrl!).delete(); } catch (_) {}
+      await _deleteByUrl(asset.storageUrl!);
     }
     await _db.doc(FirestorePaths.portfolio(uid, asset.portfolioId)).update({
       'documentIds': FieldValue.arrayRemove([asset.id]),
@@ -555,7 +587,7 @@ class FirebaseService {
         .get();
         
     for (var doc in docs.docs) {
-      batch.update(doc.reference, {'folderId': FieldValue.delete()});
+      batch.update(doc.reference, {'folderId': null});
     }
     
     batch.delete(_db.doc(FirestorePaths.folder(uid, folder.portfolioId, folder.id)));
@@ -581,7 +613,7 @@ class FirebaseService {
     for (var id in documentIds) {
       batch.update(
         _db.doc(FirestorePaths.document(uid, portfolioId, id)),
-        {'folderId': targetFolderId ?? FieldValue.delete()},
+        {'folderId': targetFolderId},
       );
     }
     await batch.commit();
@@ -599,7 +631,7 @@ class FirebaseService {
       });
       // Storage deletion handled separately as batch doesn't support it
       if (asset.isGraphical && asset.storageUrl != null) {
-        try { await _storage.refFromURL(asset.storageUrl!).delete(); } catch (_) {}
+        await _deleteByUrl(asset.storageUrl!);
       }
     }
     await batch.commit();
@@ -733,9 +765,7 @@ class FirebaseService {
   Future<void> deleteLogo(String portfolioId) async {
     final uid = currentUid;
     try {
-      await _storage
-          .ref(FirestorePaths.logoPath(uid, portfolioId, 'logo.png'))
-          .delete();
+      await _api.deleteFile(FirestorePaths.logoPath(uid, portfolioId, 'logo.png'));
     } catch (_) {}
 
     final batch = _db.batch();
@@ -776,7 +806,7 @@ class FirebaseService {
     required String portfolioId,
     required String assetUrl,
   }) async {
-    try { await _storage.refFromURL(assetUrl).delete(); } catch (_) {}
+    await _deleteByUrl(assetUrl);
     await _db
         .doc(FirestorePaths.userContextDoc(currentUid, portfolioId))
         .update({
@@ -791,15 +821,35 @@ class FirebaseService {
     required String storagePath,
     String? contentType,
   }) async {
-    final ref = _storage.ref(storagePath);
-    final meta = contentType != null
-        ? SettableMetadata(contentType: contentType)
-        : null;
-    final task = await ref.putFile(file, meta);
-    return task.ref.getDownloadURL();
+    return _api.uploadFile(
+      path: storagePath,
+      file: file,
+      contentType: contentType ?? 'application/octet-stream',
+    );
   }
 
   Future<void> deleteStorageAsset(String storagePath) async {
-    try { await _storage.ref(storagePath).delete(); } catch (_) {}
+    try { await _api.deleteFile(storagePath); } catch (_) {}
   }
+
+  /// Best-effort delete of a file by its download URL. Legacy Firebase
+  /// Storage URLs are skipped: that bucket is no longer reachable.
+  Future<void> _deleteByUrl(String url) async {
+    final path = EmpyrealApi.pathFromUrl(url);
+    if (path == null) return;
+    try { await _api.deleteFile(path); } catch (_) {}
+  }
+}
+
+/// Credits taken by one [FirebaseService.trackUsage] call.
+class UsageCharge {
+  const UsageCharge({required this.fromSubscription, required this.fromTopUp, this.revisedAssetPath});
+
+  final int fromSubscription;
+  final int fromTopUp;
+
+  /// Document whose revision counter was bumped, to undo on refund.
+  final String? revisedAssetPath;
+
+  int get total => fromSubscription + fromTopUp;
 }

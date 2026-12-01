@@ -200,6 +200,9 @@
   "phaseSavingSub": "Enregistrement sur le Cloud et mise en cache locale.",
   "phaseSavingVersionSub": "Archivage de cette version dans votre historique.",
 
+  "phaseDeleting": "Suppression du document",
+  "phaseDeletingSub": "Suppression du document du cloud et du stockage local.",
+
   "success": "Succès",
   "pleaseEnterTitleAndPrompt": "Veuillez saisir un titre et une invite.",
   "topUpMessage": "Passez au forfait supérieur pour débloquer des designs professionnels et supprimer les filigranes.",
@@ -336,6 +339,18 @@
   },
   "operationFailed": "Échec de l'opération",
   "dismiss": "Ignorer",
+  "errorNetworkTitle": "Problème de connexion",
+  "errorNetworkMessage": "Il semble y avoir un problème avec votre connexion internet. Veuillez vérifier votre signal et réessayer.",
+  "errorQuotaTitle": "Limite du forfait atteinte",
+  "errorQuotaMessage": "Vous avez atteint une limite de votre forfait actuel. Passez à un forfait supérieur ou rechargez vos crédits pour continuer.",
+  "errorAiTitle": "L'IA n'a pas pu terminer",
+  "errorAiMessage": "L'IA n'a pas pu terminer cette demande. Notre équipe a été prévenue. Veuillez réessayer dans quelques instants.",
+  "errorPdfTitle": "Problème de conversion PDF",
+  "errorPdfMessage": "Nous n'avons pas pu convertir votre design en PDF pour le moment. Notre équipe a été prévenue. Veuillez réessayer dans quelques instants.",
+  "errorGenericTitle": "Contretemps inattendu",
+  "errorGenericMessage": "Un problème est survenu de notre côté. Pas d'inquiétude, votre travail est en sécurité. Notre équipe a été prévenue. Veuillez réessayer dans quelques instants.",
+  "errorAuthTitle": "Problème de compte",
+  "errorAuthMessage": "Nous n'avons pas pu vérifier votre compte. Veuillez vous déconnecter et vous reconnecter pour continuer.",
 
   "newDocumentDetails": "Détails du nouveau document",
   "quickLocalEdit": "Modification locale rapide",

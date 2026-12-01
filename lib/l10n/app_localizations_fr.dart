@@ -475,6 +475,13 @@ class AppLocalizationsFr extends AppLocalizations {
       'Archivage de cette version dans votre historique.';
 
   @override
+  String get phaseDeleting => 'Suppression du document';
+
+  @override
+  String get phaseDeletingSub =>
+      'Suppression du document du cloud et du stockage local.';
+
+  @override
   String get success => 'Succès';
 
   @override
@@ -788,6 +795,48 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get dismiss => 'Ignorer';
+
+  @override
+  String get errorNetworkTitle => 'Problème de connexion';
+
+  @override
+  String get errorNetworkMessage =>
+      'Il semble y avoir un problème avec votre connexion internet. Veuillez vérifier votre signal et réessayer.';
+
+  @override
+  String get errorQuotaTitle => 'Limite du forfait atteinte';
+
+  @override
+  String get errorQuotaMessage =>
+      'Vous avez atteint une limite de votre forfait actuel. Passez à un forfait supérieur ou rechargez vos crédits pour continuer.';
+
+  @override
+  String get errorAiTitle => 'L\'IA n\'a pas pu terminer';
+
+  @override
+  String get errorAiMessage =>
+      'L\'IA n\'a pas pu terminer cette demande. Notre équipe a été prévenue. Veuillez réessayer dans quelques instants.';
+
+  @override
+  String get errorPdfTitle => 'Problème de conversion PDF';
+
+  @override
+  String get errorPdfMessage =>
+      'Nous n\'avons pas pu convertir votre design en PDF pour le moment. Notre équipe a été prévenue. Veuillez réessayer dans quelques instants.';
+
+  @override
+  String get errorGenericTitle => 'Contretemps inattendu';
+
+  @override
+  String get errorGenericMessage =>
+      'Un problème est survenu de notre côté. Pas d\'inquiétude, votre travail est en sécurité. Notre équipe a été prévenue. Veuillez réessayer dans quelques instants.';
+
+  @override
+  String get errorAuthTitle => 'Problème de compte';
+
+  @override
+  String get errorAuthMessage =>
+      'Nous n\'avons pas pu vérifier votre compte. Veuillez vous déconnecter et vous reconnecter pour continuer.';
 
   @override
   String get newDocumentDetails => 'Détails du nouveau document';

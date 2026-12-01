@@ -1,8 +1,13 @@
+import 'dart:async';
+import 'dart:io';
+
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:pdfrx/pdfrx.dart';
 import 'package:uuid/uuid.dart';
 
+import '../core/constants/firestore_paths.dart';
 import '../models/document_asset.dart';
 import '../models/document_folder.dart';
 import '../models/user_context.dart';
@@ -11,6 +16,7 @@ import '../models/user_profile.dart';
 import '../services/firebase_service.dart';
 import '../services/ai_generation_service.dart';
 import '../services/local_cache_service.dart';
+import '../services/error_reporter.dart';
 
 // ── Documents per Portfolio ───────────────────────────────────────────────────
 final documentListProvider =
@@ -99,6 +105,7 @@ class DocumentGenerationNotifier extends Notifier<GenerationState> {
     final ai = AiGenerationService.instance;
     const uuid = Uuid();
     _isCancelled = false;
+    UsageCharge? charge; // refunded if the user ends up with nothing
 
     try {
       state = const GenerationState(phase: GenerationPhase.fetchingContext);
@@ -109,7 +116,7 @@ class DocumentGenerationNotifier extends Notifier<GenerationState> {
       state = const GenerationState(phase: GenerationPhase.checkingLimits);
       
       // Fixed: Pass type to correctly calculate cost (15 or 100)
-      await fb.trackUsage(pipeline: pipeline, type: type); 
+      charge = await fb.trackUsage(pipeline: pipeline, type: type);
       _checkCancelled();
 
       state = const GenerationState(phase: GenerationPhase.generating);
@@ -149,8 +156,11 @@ class DocumentGenerationNotifier extends Notifier<GenerationState> {
           aspectRatio: aspectRatio,
         );
       }
-    } catch (e) {
+    } catch (e, st) {
+      // Failed or cancelled after paying: give the credits back.
+      if (charge != null) unawaited(FirebaseService.instance.refundUsage(charge));
       if (_isCancelled) return null;
+      unawaited(ErrorReporter.capture(e, st, reason: 'Document generation'));
       state = GenerationState(error: e);
       return null;
     }
@@ -227,19 +237,24 @@ class DocumentGenerationNotifier extends Notifier<GenerationState> {
         final categorization = await ai.categorizeDocument(
           content: html,
           recentClients: portfolio.recentClients,
+          filename: title,
+          businessMission: portfolio.mission,
         );
         
         final folderName = (categorization['type'] ?? type.name).toString().toUpperCase();
         
         // 1. Find or create folder
         final folders = await fb.watchFolders(portfolioId).first;
-        var folder = folders.where((f) => f.name == folderName).firstOrNull;
+        var folder = folders.where((f) {
+          final n = f.name.toUpperCase();
+          return n == folderName || n == '${folderName}S';
+        }).firstOrNull;
         
         if (folder == null) {
           folder = await fb.saveFolder(DocumentFolder(
             id: '',
             portfolioId: portfolioId,
-            name: folderName,
+            name: '${folderName}S', // Pluralize by default for folders
             createdAt: DateTime.now(),
             isAiGenerated: true,
           ));
@@ -348,6 +363,7 @@ class DocumentGenerationNotifier extends Notifier<GenerationState> {
     final fb = FirebaseService.instance;
     final ai = AiGenerationService.instance;
     _isCancelled = false;
+    UsageCharge? charge; // refunded if the user ends up with nothing
 
     try {
       // 1. Fetch context
@@ -357,7 +373,7 @@ class DocumentGenerationNotifier extends Notifier<GenerationState> {
 
       // NEW: Credit tracking for refinement (free iterations or 5 credits)
       state = const GenerationState(phase: GenerationPhase.checkingLimits);
-      await fb.trackUsage(
+      charge = await fb.trackUsage(
         pipeline: AssetPipeline.structural,
         existingAsset: existingAsset,
       );
@@ -406,8 +422,134 @@ class DocumentGenerationNotifier extends Notifier<GenerationState> {
 
       state = GenerationState(phase: GenerationPhase.idle, result: saved);
       return saved;
-    } catch (e) {
+    } catch (e, st) {
+      // Failed or cancelled after paying: give the credits back.
+      if (charge != null) unawaited(FirebaseService.instance.refundUsage(charge));
       if (_isCancelled) return null;
+      unawaited(ErrorReporter.capture(e, st, reason: 'Document generation'));
+      state = GenerationState(error: e);
+      return null;
+    }
+  }
+
+  Future<DocumentAsset?> importPdf({
+    required File file,
+    required String title,
+  }) async {
+    final fb = FirebaseService.instance;
+    final ai = AiGenerationService.instance;
+    const uuid = Uuid();
+    _isCancelled = false;
+    UsageCharge? charge; // refunded if the user ends up with nothing
+
+    try {
+      state = const GenerationState(phase: GenerationPhase.fetchingContext);
+      final context = await fb.fetchContext(_portfolioId);
+      _checkCancelled();
+
+      state = const GenerationState(phase: GenerationPhase.checkingLimits);
+      charge = await fb.trackUsage(pipeline: AssetPipeline.pdf, type: DocumentType.other);
+      _checkCancelled();
+
+      state = const GenerationState(phase: GenerationPhase.saving);
+      final docId = uuid.v4();
+      final storagePath = FirestorePaths.documentAssetPath(fb.currentUid, _portfolioId, '$docId.pdf');
+      
+      final downloadUrl = await fb.uploadAsset(
+        file: file,
+        storagePath: storagePath,
+        contentType: 'application/pdf',
+      );
+      _checkCancelled();
+
+      final asset = DocumentAsset(
+        id: docId,
+        portfolioId: _portfolioId,
+        userId: fb.currentUid,
+        title: title,
+        type: DocumentType.other,
+        pipeline: AssetPipeline.pdf,
+        source: DocumentSource.received,
+        storageUrl: downloadUrl,
+        createdAt: DateTime.now(),
+      );
+
+      var saved = await fb.saveDocumentAsset(asset);
+      _checkCancelled();
+
+      // AI Categorization for Imported PDF
+      state = const GenerationState(phase: GenerationPhase.generating);
+      try {
+        String pdfText = title; // Fallback to title
+        final pdfDoc = await PdfDocument.openFile(file.path);
+        if (pdfDoc.pages.isNotEmpty) {
+           final firstPage = pdfDoc.pages[0];
+           final pageText = await firstPage.loadText();
+           if (pageText != null) {
+             pdfText = pageText.fullText;
+           }
+        }
+        await pdfDoc.dispose();
+
+        final portfolios = await fb.watchPortfolios().first;
+        final portfolio = portfolios.firstWhere((p) => p.id == _portfolioId);
+
+        if (!portfolio.enableManualMode) {
+          final categorization = await ai.categorizeDocument(
+            content: pdfText,
+            recentClients: portfolio.recentClients,
+            filename: title,
+            businessMission: context.mission,
+          );
+          
+          final typeName = categorization['type']?.toString() ?? 'other';
+          DocumentType docType;
+          try {
+            docType = DocumentType.values.byName(typeName);
+          } catch (_) {
+            docType = DocumentType.other;
+          }
+
+          final folderName = typeName.toUpperCase();
+          
+          // 1. Find or create folder
+          final folders = await fb.watchFolders(_portfolioId).first;
+          var folder = folders.where((f) {
+            final n = f.name.toUpperCase();
+            return n == folderName || n == '${folderName}S';
+          }).firstOrNull;
+          
+          if (folder == null) {
+            folder = await fb.saveFolder(DocumentFolder(
+              id: '',
+              portfolioId: _portfolioId,
+              name: '${folderName}S',
+              createdAt: DateTime.now(),
+              isAiGenerated: true,
+            ));
+          }
+          
+          // 2. Update document
+          final clientName = categorization['clientName']?.toString();
+          saved = saved.copyWith(
+            type: docType,
+            folderId: folder.id,
+            clientName: clientName,
+            metadata: categorization['metadata'] as Map<String, dynamic>? ?? {},
+          );
+          await fb.updateDocumentAsset(saved);
+        }
+      } catch (e) {
+        debugPrint('[AI] Import categorization failed: $e');
+      }
+
+      state = GenerationState(phase: GenerationPhase.idle, result: saved);
+      return saved;
+    } catch (e, st) {
+      // Failed or cancelled after paying: give the credits back.
+      if (charge != null) unawaited(FirebaseService.instance.refundUsage(charge));
+      if (_isCancelled) return null;
+      unawaited(ErrorReporter.capture(e, st, reason: 'Document generation'));
       state = GenerationState(error: e);
       return null;
     }
@@ -419,7 +561,8 @@ class DocumentGenerationNotifier extends Notifier<GenerationState> {
       state = const GenerationState(phase: GenerationPhase.deleting);
       await FirebaseService.instance.deleteDocumentAsset(asset);
       state = const GenerationState(phase: GenerationPhase.idle);
-    } catch (e) {
+    } catch (e, st) {
+      unawaited(ErrorReporter.capture(e, st, reason: 'Document deletion'));
       state = GenerationState(error: e);
     }
   }

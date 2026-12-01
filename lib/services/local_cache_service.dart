@@ -59,7 +59,12 @@ class LocalCacheService {
     final encryptedBytes = SecurityService.instance.encryptBytes(bytes);
     await file.writeAsBytes(encryptedBytes, flush: true);
     debugPrint('[Cache] PDF saved (encrypted): $path');
-    return file;
+
+    // Return a decrypted temp file for immediate use by the UI
+    final tempDir = await getTemporaryDirectory();
+    final tempFile = File(p.join(tempDir.path, 'decrypted_$docId.pdf'));
+    await tempFile.writeAsBytes(bytes, flush: true);
+    return tempFile;
   }
 
   // ── PNG / Image ────────────────────────────────────────────────────────────
@@ -93,7 +98,12 @@ class LocalCacheService {
     final encryptedBytes = SecurityService.instance.encryptBytes(bytes);
     await file.writeAsBytes(encryptedBytes, flush: true);
     debugPrint('[Cache] Image saved (encrypted): $path');
-    return file;
+
+    // Return a decrypted temp file for immediate use by the UI
+    final tempDir = await getTemporaryDirectory();
+    final tempFile = File(p.join(tempDir.path, 'decrypted_$assetId.png'));
+    await tempFile.writeAsBytes(bytes, flush: true);
+    return tempFile;
   }
 
   // ── HTML Snapshot ──────────────────────────────────────────────────────────

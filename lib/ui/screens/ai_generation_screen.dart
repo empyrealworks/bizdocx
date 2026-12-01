@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../core/constants/app_colors.dart';
 import '../../core/constants/templates/document_templates.dart';
 import '../../core/extensions/context_extensions.dart';
 import '../../core/utils/ui_utils.dart';
@@ -14,6 +13,7 @@ import '../../providers/profile_provider.dart';
 import '../../services/firebase_service.dart';
 import '../widgets/app_button.dart';
 import '../widgets/generation_state_overlay.dart';
+import '../widgets/smart_error_widget.dart';
 import '../widgets/template_thumbnails.dart';
 
 class AiGenerationScreen extends ConsumerStatefulWidget {
@@ -263,11 +263,12 @@ class _AiGenerationScreenState extends ConsumerState<AiGenerationScreen> {
                 .cancel(),
           ),
         if (genState.hasError)
-          _SmartErrorOverlay(
-            error: genState.error.toString(),
+          SmartErrorWidget(
+            error: genState.error!,
             onDismiss: () => ref
                 .read(documentGenerationProvider(widget.portfolioId).notifier)
                 .reset(),
+            onRetry: _generate,
             onUpgrade: () {
                ref.read(documentGenerationProvider(widget.portfolioId).notifier).reset();
                context.push('/settings/subscription');
@@ -293,6 +294,9 @@ class _AiGenerationScreenState extends ConsumerState<AiGenerationScreen> {
       case DocumentType.logo: return 'e.g. Primary Logo Concept';
       case DocumentType.icon: return 'e.g. App Icon — Blue Minimal';
       case DocumentType.other: return 'e.g. Company Profile Sheet';
+      case DocumentType.receipt:
+        // TODO: Handle this case.
+        throw UnimplementedError();
     }
   }
 
@@ -306,6 +310,9 @@ class _AiGenerationScreenState extends ConsumerState<AiGenerationScreen> {
       case DocumentType.logo: return 'e.g. Modern minimalist for a ceramics brand. Use earth tones and vessel shapes.';
       case DocumentType.icon: return 'e.g. Clean app icon for document management. Blue/white, flat design.';
       case DocumentType.other: return 'e.g. One-page company profile with mission, services, and team size.';
+      case DocumentType.receipt:
+        // TODO: Handle this case.
+        throw UnimplementedError();
     }
   }
 
@@ -751,6 +758,9 @@ class _DocumentHintsState extends State<_DocumentHints> {
       case DocumentType.logo: return l.docTypeLogo;
       case DocumentType.icon: return l.docTypeIcon;
       case DocumentType.other: return l.docTypeOther;
+      case DocumentType.receipt:
+        // TODO: Handle this case.
+        throw UnimplementedError();
     }
   }
 }
@@ -893,89 +903,10 @@ class _TypeSelector extends StatelessWidget {
       case DocumentType.logo: return l.docTypeLogo;
       case DocumentType.icon: return l.docTypeIcon;
       case DocumentType.other: return l.docTypeOther;
+      case DocumentType.receipt:
+        // TODO: Handle this case.
+        throw UnimplementedError();
     }
-  }
-}
-
-class _SmartErrorOverlay extends StatelessWidget {
-  const _SmartErrorOverlay({
-    required this.error, 
-    required this.onDismiss, 
-    required this.onUpgrade
-  });
-  
-  final String error;
-  final VoidCallback onDismiss;
-  final VoidCallback onUpgrade;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    final l = context.l10n;
-    final isLimitError = error.contains('limit') || error.contains('credits');
-    
-    return Material(
-      type: MaterialType.transparency,
-      child: Container(
-        color: c.overlayBarrier,
-        child: Center(
-          child: Container(
-            margin: const EdgeInsets.all(32),
-            padding: const EdgeInsets.all(24),
-            decoration: BoxDecoration(
-              color: c.card,
-              borderRadius: BorderRadius.circular(16),
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(
-                  isLimitError ? Icons.stars_rounded : Icons.error_outline,
-                  color: isLimitError ? const Color(0xFFFFD60A) : AppColors.error, 
-                  size: 48
-                ),
-                const SizedBox(height: 16),
-                Text(
-                  isLimitError ? l.limitReached : l.generationFailed,
-                  style: Theme.of(context).textTheme.titleLarge
-                ),
-                const SizedBox(height: 12),
-                Text(
-                  error.replaceAll('Exception: ', ''),
-                  style: TextStyle(
-                      color: isLimitError ? c.textSecondary : AppColors.error, 
-                      fontSize: 14,
-                      height: 1.5
-                  ),
-                  textAlign: TextAlign.center
-                ),
-                const SizedBox(height: 24),
-                Row(
-                  children: [
-                    Expanded(
-                      child: OutlinedButton(
-                        onPressed: onDismiss, 
-                        child: Text(l.maybeLater)
-                      ),
-                    ),
-                    if (isLimitError) ...[
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: FilledButton(
-                          onPressed: onUpgrade, 
-                          style: FilledButton.styleFrom(backgroundColor: const Color(0xFFFF6B35)),
-                          child: Text(l.viewPlans)
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
   }
 }
 

@@ -12,6 +12,8 @@ import '../../models/user_profile.dart';
 import '../widgets/confirm_dialog.dart';
 import '../widgets/portfolio_card.dart';
 import 'create_portfolio_sheet.dart';
+import '../widgets/inline_error.dart';
+import '../../core/utils/ui_utils.dart';
 
 class PortfolioDashboardScreen extends ConsumerStatefulWidget {
   const PortfolioDashboardScreen({super.key});
@@ -99,7 +101,7 @@ class _PortfolioDashboardScreenState extends ConsumerState<PortfolioDashboardScr
       ),
       body: profileAsync.when(
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (e, _) => Center(child: Text('${l.error}: $e')),
+        error: (e, st) => InlineError(error: e, stackTrace: st),
         data: (profile) => Column(
           children: [
             if (profile != null) _VerificationBanner(profile: profile),
@@ -107,10 +109,7 @@ class _PortfolioDashboardScreenState extends ConsumerState<PortfolioDashboardScr
             Expanded(
               child: portfoliosAsync.when(
                 loading: () => const Center(child: CircularProgressIndicator()),
-                error: (e, _) => Center(
-                  child: Text('${l.error}: $e',
-                      style: TextStyle(color: Theme.of(context).colorScheme.error)),
-                ),
+                error: (e, st) => InlineError(error: e, stackTrace: st),
                 data: (portfolios) => portfolios.isEmpty
                     ? _EmptyState(onCreateTap: () => _showCreateSheet(context, ref))
                     : _PortfolioList(portfolios: portfolios),
@@ -156,10 +155,8 @@ class _VerificationBannerState extends State<_VerificationBanner> {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text("Verification email sent.")),
       );
-    } catch (e) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text("Failed to send email: $e")),
-      );
+    } catch (e, st) {
+      if (mounted) UiUtils.showSmartErrorSnackBar(context, e, stackTrace: st);
     }
   }
 

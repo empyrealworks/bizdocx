@@ -200,6 +200,9 @@
   "phaseSavingSub": "Saving to Cloud and caching locally.",
   "phaseSavingVersionSub": "Archiving this version in your history.",
 
+  "phaseDeleting": "Deleting Document",
+  "phaseDeletingSub": "Removing document from cloud and local storage.",
+
   "success": "Success",
   "pleaseEnterTitleAndPrompt": "Please enter a title and prompt.",
   "topUpMessage": "Upgrade now to unlock professional designs and remove watermarks.",
@@ -336,6 +339,18 @@
   },
   "operationFailed": "Operation Failed",
   "dismiss": "Dismiss",
+  "errorNetworkTitle": "Connection Issue",
+  "errorNetworkMessage": "It looks like there's a problem with your internet connection. Please check your signal and try again.",
+  "errorQuotaTitle": "Plan Limit Reached",
+  "errorQuotaMessage": "You've reached a limit on your current plan. Upgrade or top up to keep building your business hub.",
+  "errorAiTitle": "AI Couldn't Finish",
+  "errorAiMessage": "The AI couldn't complete this request. Our team has been notified. Please try again in a few moments.",
+  "errorPdfTitle": "PDF Conversion Issue",
+  "errorPdfMessage": "We couldn't turn your design into a PDF just now. Our team has been notified. Please try again in a few moments.",
+  "errorGenericTitle": "Unexpected Hiccup",
+  "errorGenericMessage": "Something went wrong on our end. Don't worry, your work is safe. Our team has been notified. Please try again in a few moments.",
+  "errorAuthTitle": "Account Issue",
+  "errorAuthMessage": "We couldn't verify your account. Please sign out and sign back in to continue.",
 
   "newDocumentDetails": "New Document Details",
   "quickLocalEdit": "Quick Local Edit",

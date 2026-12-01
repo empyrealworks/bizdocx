@@ -900,7 +900,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get followUs => 'Suivez-nous';
 
   @override
-  String get lastUpdated => 'Dernière mise à jour : juillet 2024';
+  String get lastUpdated => 'Dernière mise à jour : décembre 2026';
 
   @override
   String get noTemplates => 'Aucun modèle disponible pour cette catégorie.';
@@ -1137,14 +1137,14 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get privacyCollectionBody =>
-      'Nous collectons les informations nécessaires pour fournir nos services, y compris les détails du compte (nom, e-mail) et le contexte d\'entreprise que vous fournissez (nom de l\'entreprise, mission, couleurs de marque) pour générer des documents.';
+      'Nous collectons les informations nécessaires pour fournir nos services, y compris les détails du compte (nom, e-mail) et le contexte d\'entreprise que vous fournissez (nom de l\'entreprise, mission, couleurs de marque) pour générer des documents. Firebase Crashlytics reçoit les rapports de plantage et d\'erreur avec des informations sur l\'appareil et un identifiant de compte pseudonyme afin que nous puissions corriger les problèmes ; il n\'est pas utilisé pour la publicité ni le suivi.';
 
   @override
   String get privacyAiTitle => 'L\'IA et votre contenu';
 
   @override
   String get privacyAiBody =>
-      'Vos invites de documents et votre contexte d\'entreprise sont traités par nos partenaires de génération d\'IA sécurisés pour créer des actifs commerciaux de haute qualité. Nous n\'utilisons pas vos données pour entraîner nos propres modèles sans votre consentement explicite.';
+      'Vos invites, votre contexte d\'entreprise et les documents que vous numérisez sont envoyés à OpenAI via notre propre serveur pour générer vos ressources. OpenAI n\'utilise pas ces données pour entraîner ses modèles et peut les conserver jusqu\'à 30 jours pour la détection des abus.';
 
   @override
   String get privacySecurityTitle => 'Sécurité des données';

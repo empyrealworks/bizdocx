@@ -198,7 +198,7 @@
       <p>🔒 &nbsp;<strong>Your business data stays private.</strong> We store only what's needed to run the app and never sell or share your information with advertisers.</p>
       <p>🤖 &nbsp;<strong>AI generation</strong> sends your business context and prompt to OpenAI through our own server — only when you tap Generate or scan a document. Audio is never transmitted.</p>
       <p>☁️ &nbsp;<strong>All documents and portfolios</strong> are stored securely in Firebase with offline persistence — accessible even without an internet connection.</p>
-      <p>🚫 &nbsp;<strong>No ads. No analytics SDKs. No third-party tracking.</strong></p>
+      <p>🚫 &nbsp;<strong>No ads. No analytics or tracking SDKs.</strong> Firebase Crashlytics is used only to diagnose crashes and errors.</p>
     </div>
 
     <!-- 1 -->
@@ -216,8 +216,9 @@
 
     <h3>Account information</h3>
     <p>
-      Managed entirely by Firebase Authentication. Supported sign-in methods are email/password
-      and Google Sign-In. We do not store passwords directly.
+      Managed entirely by Firebase Authentication. Supported sign-in methods are email/password,
+      Google Sign-In and continuing as a guest (an anonymous account you can upgrade later).
+      We do not store passwords directly.
     </p>
 
     <h3>Business portfolio data</h3>
@@ -273,9 +274,10 @@
     <p><strong>PDF rendering</strong> <span class="badge badge-amber">PDF Engine</span></p>
     <div class="callout-warn">
       <p>
-        Structural documents are rendered to PDF by a remote Playwright microservice operated by
-        Empyreal Works. The generated HTML is sent to this service over HTTPS for conversion.
-        No HTML content is stored by the PDF engine beyond the duration of a single request.
+        Structural documents are rendered to PDF by Cloudflare Browser Run, a headless-browser
+        service, through our own server. If it is unavailable, a Playwright microservice operated
+        by Empyreal Works is used instead. The generated HTML is sent over HTTPS for conversion
+        only; neither service keeps the content after the request completes.
       </p>
     </div>
 
@@ -346,8 +348,8 @@
           <td>Generates document HTML and images from your prompt and reads scanned documents. <a href="https://openai.com/policies/api-data-usage-policies" target="_blank" rel="noopener">API data usage policies</a></td>
         </tr>
         <tr>
-          <td>Google Imagen API</td>
-          <td>Generates logo and icon images from your prompt.</td>
+          <td>Firebase Crashlytics</td>
+          <td>Processes crash reports and reports of errors you run into in the app, with app and device information and a pseudonymous account identifier, so we can find and fix problems. It is not used for advertising or tracking.</td>
         </tr>
         <tr>
           <td>PDF Engine (Empyreal Works)</td>
@@ -356,8 +358,8 @@
       </tbody>
     </table>
     <p>
-      No analytics platforms, advertising SDKs, crash-reporting tools, or other third-party tracking
-      services are used.
+      No analytics platforms, advertising SDKs or third-party tracking services are used.
+      Firebase Crashlytics is used only for crash and error diagnostics.
     </p>
 
     <hr>
@@ -368,7 +370,7 @@
       <li>Generated documents and portfolios remain in your account until you delete them or delete your account.</li>
       <li>Locally cached PDFs and images are stored on your device until you clear app data or uninstall the app.</li>
       <li>Deleting a document removes it from Firestore and, for graphical assets, from our file storage.</li>
-      <li>Deleting your account removes all associated portfolios, documents, version history, and your user profile. This action is permanent and irreversible.</li>
+      <li>Deleting your account removes all associated portfolios, documents, folders, version history, uploaded and generated files, and your user profile. This action is permanent and irreversible.</li>
       <li>To delete your account, go to <strong>Settings → Account → Delete My Data</strong> in the app.</li>
     </ul>
 

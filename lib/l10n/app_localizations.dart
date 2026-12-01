@@ -1735,7 +1735,7 @@ abstract class AppLocalizations {
   /// No description provided for @lastUpdated.
   ///
   /// In en, this message translates to:
-  /// **'Last updated: July 2024'**
+  /// **'Last updated: December 2026'**
   String get lastUpdated;
 
   /// No description provided for @noTemplates.
@@ -2179,7 +2179,7 @@ abstract class AppLocalizations {
   /// No description provided for @privacyCollectionBody.
   ///
   /// In en, this message translates to:
-  /// **'We collect information necessary to provide our services, including account details (name, email) and the business context you provide (company name, mission, brand colors) to generate documents.'**
+  /// **'We collect information necessary to provide our services, including account details (name, email) and the business context you provide (company name, mission, brand colors) to generate documents. Firebase Crashlytics receives crash and error reports with device information and a pseudonymous account identifier so we can fix problems; it is not used for advertising or tracking.'**
   String get privacyCollectionBody;
 
   /// No description provided for @privacyAiTitle.
@@ -2191,7 +2191,7 @@ abstract class AppLocalizations {
   /// No description provided for @privacyAiBody.
   ///
   /// In en, this message translates to:
-  /// **'Your document prompts and business context are processed by our secure AI generation partners to create high-quality business assets. We do not use your data to train our own models without explicit consent.'**
+  /// **'Your document prompts, business context and any documents you scan are sent to OpenAI through our own server to generate your business assets. OpenAI does not use this data to train its models and may keep it for up to 30 days for abuse monitoring.'**
   String get privacyAiBody;
 
   /// No description provided for @privacySecurityTitle.
